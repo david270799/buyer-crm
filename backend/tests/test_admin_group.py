@@ -156,6 +156,8 @@ async def test_warehouse_photo_asks_which_bought_order(env, db):
         if isinstance(m, SendMessage) and m.message_thread_id == 11 and "Какой это заказ" in m.text
     ]
     assert question, in_thread(env.session, 11)
+    # The full name under the question: the buttons cut it off (15.11.2026).
+    assert "<b>N3</b> · Nike Dunk · размер 270" in question[-1].text
     buttons = [b.text for row in question[-1].reply_markup.inline_keyboard for b in row]
     assert any(b.startswith("N3") for b in buttons)
     assert not any("новый заказ" in b for b in buttons)  # only arrivals in «Склад»

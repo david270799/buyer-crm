@@ -44,6 +44,7 @@ PHOTO_PICK = "arp:"  # «this photo is order N5»: arp:{token}:{order}
 PHOTO_NEW = "arn:"  # «this photo is a new order»
 WAIT_SECONDS = 15 * 60
 SERIES_SECONDS = 30
+MAX_LISTED = 40  # full names under the question; a Telegram message holds 4096 characters
 # «N5», «n 5», «#5», «№5», Cyrillic «Н5»: a bare «42» stays a size of a new order.
 _ORDER_CAPTION = re.compile(r"^\s*[NnНн#№]\s*(\d{1,6})\s*$")
 
@@ -122,6 +123,18 @@ def build(services: Services, settings: Settings) -> Router:
         ]
         return [buttons[i : i + 2] for i in range(0, len(buttons), 2)]
 
+    def order_lines(orders) -> str:
+        """The full names under the question (the owner, 15.11.2026: the
+        buttons cut the names off — «N106 · Nike Nike Bur…»)."""
+        lines = []
+        for o in orders[:MAX_LISTED]:
+            sizes = " / ".join(x for x in (o.size, o.size_kr) if x)
+            line = f"<b>{fmt.e(o.id)}</b> · {fmt.e(o.title or 'товар')}"
+            lines.append(line + (f" · размер {fmt.e(sizes)}" if sizes else ""))
+        if len(orders) > MAX_LISTED:
+            lines.append(f"…и ещё {len(orders) - MAX_LISTED}")
+        return "\n".join(lines)
+
     async def show_list(target: Message, actor: Actor) -> None:
         if services.arrival is None:
             return
@@ -130,7 +143,8 @@ def build(services: Services, settings: Settings) -> Router:
             await target.answer("Выкупленных заказов, которые ждут склада, нет.")
             return
         await target.answer(
-            "Какой заказ пришёл? Выберите номер — или просто пришлите фото с подписью «N5».",
+            "Какой заказ пришёл? Выберите номер — или просто пришлите фото с подписью «N5».\n\n"
+            + order_lines(orders),
             reply_markup=InlineKeyboardMarkup(inline_keyboard=order_buttons(orders, PICK)),
         )
 
@@ -152,7 +166,9 @@ def build(services: Services, settings: Settings) -> Router:
             data = f"{PHOTO_NEW}{token}"
             rows.append([InlineKeyboardButton(text="➕ Это новый заказ", callback_data=data)])
         if orders:
-            question = "Какой это заказ? Выберите — бот сверит фото с заказом."
+            question = "Какой это заказ? Выберите — бот сверит фото с заказом.\n\n" + order_lines(
+                orders
+            )
         elif private:
             question = "Выкупленных заказов, которые ждут склада, нет. Это новый заказ?"
         else:
