@@ -443,6 +443,16 @@ export function recognizePhoto(photo_url: string): Promise<PhotoRecognition> {
   return post<PhotoRecognition>("/api/recognize", { photo_url });
 }
 
+/** «Из прошлого заказа» (28.11.2026): earlier orders of the same brand with a photo. */
+export function useSimilarOrders(orderId: string, q: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ["orders", orderId, "similar", q],
+    queryFn: () => get<{ items: Order[] }>(`/api/orders/${orderId}/similar${query({ q: q.trim() })}`),
+    enabled,
+    staleTime: 30_000,
+  });
+}
+
 export async function uploadImage(file: File): Promise<{ photo_url: string; thumbnail_url: string }> {
   const form = new FormData();
   form.append("file", file);

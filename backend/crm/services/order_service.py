@@ -445,6 +445,38 @@ class OrderService:
             raise NotFoundError(f"Заказ {order_id} не найден.")
         return order
 
+    def similar(self, actor: Actor, order_id: str, query: str | None = None) -> list[Order]:
+        """«Из прошлого заказа» (the owner, 28.11.2026): earlier orders of the
+        same brand that have a photo, to take a good photo and name from. The
+        brand is compared ignoring case («nike» = «Nike» = «NIKE»); an order
+        with no brand gets all brands. `query` narrows by model or brand.
+        Newest first, one per model and photo, at most SIMILAR_LIMIT."""
+        require_admin(actor)
+        current = self.get_order(actor, order_id)
+        brand = _fold(current.brand)
+        words = _fold(query).split()
+        seen: set[tuple[str, str]] = set()
+        found: list[Order] = []
+        orders = sorted(
+            self._orders.list_all(self._db), key=lambda o: order_number(o.id) or 0, reverse=True
+        )
+        for order in orders:
+            if order.id == current.id or not order.photo_url or not (order.brand or order.model):
+                continue
+            if brand and _fold(order.brand) != brand:
+                continue
+            text = _fold(f"{order.brand or ''} {order.model or ''}")
+            if any(word not in text for word in words):
+                continue
+            key = (_fold(order.model), order.photo_url)
+            if key in seen:
+                continue
+            seen.add(key)
+            found.append(order)
+            if len(found) >= SIMILAR_LIMIT:
+                break
+        return found
+
     def get_orders(self, actor: Actor, order_ids: Sequence[str]) -> dict[str, Order]:
         """Existing orders among `order_ids` (missing ones are left out)."""
         ids = list(dict.fromkeys(normalize_order_id(i) for i in order_ids))
@@ -1771,3 +1803,11 @@ def _arrival_of(order: Order) -> dict[str, Any]:
     if order.arrival_photos:
         kept["arrival_photos"] = order.arrival_photos
     return kept
+
+
+SIMILAR_LIMIT = 30
+
+
+def _fold(text: str | None) -> str:
+    """For comparing names: case and extra spaces do not matter."""
+    return " ".join((text or "").casefold().split())

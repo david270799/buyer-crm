@@ -3711,3 +3711,26 @@ button.photo-tile {
 .sc-track img {
   cursor: zoom-in;
 }
+
+/* «Изменить заказ»: «Из ссылки» and «Из прошлого заказа» side by side (28.11.2026). */
+.fill-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.fill-row .btn {
+  justify-content: center;
+}
+.earlier .list {
+  max-height: 320px;
+  overflow-y: auto;
+}
+.earlier-item {
+  width: 100%;
+  text-align: left;
+  background: none;
+  border: 0;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}

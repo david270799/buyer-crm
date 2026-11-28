@@ -785,3 +785,27 @@ def test_discount_is_one_balance_row_with_the_old_price_crossed(db, api):
         assert row["amount_krw"] == -71_100 and row["original_amount_krw"] == -79_000
         assert row["balance_after"] == balance(db)
         assert sum(r["amount_krw"] for r in rows) == balance(db) - START_BALANCE
+
+
+def test_earlier_orders_of_the_same_brand_for_a_better_photo(db, api):
+    """«Из прошлого заказа» (the owner, 28.11.2026): by brand, case ignored."""
+    seed_order(db, "N1", brand="Nike", model="Burrow SE", photo_url="/media/orders/a.webp")
+    seed_order(db, "N2", brand="NIKE", model="burrow se", photo_url="/media/orders/b.webp")
+    seed_order(db, "N3", brand="Nike", model="Calm Slide")  # no photo: nothing to take
+    seed_order(db, "N4", brand="Adidas", model="Samba", photo_url="/media/orders/c.webp")
+    seed_order(db, "N5", brand="nike", model="?", photo_url="/media/orders/bad.webp")
+    seed_order(db, "N6", model="Samba", photo_url="/media/orders/d.webp")  # no brand
+
+    items = api("GET", "/api/orders/N5/similar").json()["items"]
+    assert [i["id"] for i in items] == ["N2", "N1"]  # newest first, itself left out
+    assert items[0]["photo_url"] == "/media/orders/b.webp" and items[0]["model"] == "burrow se"
+    assert [i["id"] for i in api("GET", "/api/orders/N5/similar?q=CALM").json()["items"]] == []
+    assert [i["id"] for i in api("GET", "/api/orders/N5/similar?q=burrow").json()["items"]] == [
+        "N2",
+        "N1",
+    ]
+    # An order with no brand: every brand, narrowed by the search.
+    assert [i["id"] for i in api("GET", "/api/orders/N6/similar?q=samba").json()["items"]] == [
+        "N4"
+    ]
+    assert api("GET", "/api/orders/N5/similar", who=CLIENT_TG).status_code == 403

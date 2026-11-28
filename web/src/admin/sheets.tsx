@@ -1,4 +1,4 @@
-import { Camera, CheckCheck, Loader2, Plus, Sparkles, Split, Undo2, X } from "lucide-react";
+import { Camera, CheckCheck, History, Loader2, Plus, Sparkles, Split, Undo2, X } from "lucide-react";
 import { CategoryPicker } from "../shared/CategoryPicker";
 import { ShopPicker } from "./ShopPicker";
 import { type ReactNode, useRef, useState } from "react";
@@ -24,6 +24,7 @@ import {
   useUpdateShipment,
   useSplitShipment,
   useDuplicateOrder,
+  useSimilarOrders,
   recognizeLink,
 } from "../api/hooks";
 import type { BulkResult, Category, LinkImport, Order, OrderStatus, PhotoRecognition, Shipment } from "../api/types";
@@ -1386,6 +1387,7 @@ export function EditOrderSheet({ order, onClose }: { order: Order; onClose: () =
         </div>
         <LinkFill
           url={form.source_url}
+          orderId={order.id}
           onBrandModel={(brand, model) =>
             setForm((f) => ({ ...f, brand: brand ?? f.brand, model: model ?? f.model }))
           }
@@ -1620,11 +1622,13 @@ export function DuplicateConfirm({ order, onClose }: { order: Order; onClose: ()
  * Only fills the form — nothing is saved until «Сохранить». */
 function LinkFill({
   url,
+  orderId,
   onBrandModel,
   onPhoto,
   onCategory,
 }: {
   url: string;
+  orderId?: string;
   onBrandModel: (brand: string | null, model: string | null) => void;
   onPhoto: (photo: PhotoValue) => void;
   onCategory?: (category: Category) => void;
@@ -1632,6 +1636,7 @@ function LinkFill({
   const toast = useToast();
   const [busy, setBusy] = useState(false);
   const [found, setFound] = useState<LinkImport | null>(null);
+  const [fromOrder, setFromOrder] = useState(false);
   const run = async () => {
     if (!url.trim()) {
       toast("Сначала впишите ссылку", "error");
@@ -1652,9 +1657,29 @@ function LinkFill({
   };
   return (
     <div className="full stack" style={{ gap: 8 }}>
-      <button type="button" className="btn small" onClick={run} disabled={busy}>
-        {busy ? <Loader2 className="spin" size={14} /> : <Sparkles size={14} />} Из ссылки: название и фото
-      </button>
+      {/* Two ways to a better photo and name (the owner, 28.11.2026). */}
+      <div className="fill-row">
+        <button type="button" className="btn small" onClick={run} disabled={busy}>
+          {busy ? <Loader2 className="spin" size={14} /> : <Sparkles size={14} />} Из ссылки
+        </button>
+        {orderId && (
+          <button type="button" className={`btn small ${fromOrder ? "primary" : ""}`} onClick={() => setFromOrder(!fromOrder)}>
+            <History size={14} /> Из прошлого заказа
+          </button>
+        )}
+      </div>
+      {orderId && fromOrder && (
+        <EarlierOrders
+          orderId={orderId}
+          onPick={(o) => {
+            onBrandModel(o.brand, o.model);
+            onPhoto({ photo_url: o.photo_url, thumbnail_url: o.thumbnail_url });
+            if (o.category) onCategory?.(o.category);
+            setFromOrder(false);
+            toast(`Взято из ${o.id} — сохраните заказ`);
+          }}
+        />
+      )}
       {found && (
         <div className="card pad stack" style={{ gap: 8 }}>
           {found.title && <div className="small muted">На сайте: {found.title}</div>}
@@ -1674,6 +1699,43 @@ function LinkFill({
               </button>
             </div>
           )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** «Из прошлого заказа»: earlier orders of the same brand (case ignored) with a
+ * photo; a tap puts that photo, brand, model and category into the form. */
+function EarlierOrders({ orderId, onPick }: { orderId: string; onPick: (order: Order) => void }) {
+  const [q, setQ] = useState("");
+  const found = useSimilarOrders(orderId, q, true);
+  const items = found.data?.items ?? [];
+  return (
+    <div className="card pad stack earlier" style={{ gap: 8 }}>
+      <input className="input" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Поиск по модели" aria-label="Поиск по модели" />
+      {found.isLoading ? (
+        <div className="small muted">
+          <Loader2 className="spin" size={14} /> Ищу…
+        </div>
+      ) : items.length ? (
+        <div className="list">
+          {items.map((o) => (
+            <button key={o.id} type="button" className="list-item earlier-item" onClick={() => onPick(o)}>
+              <Thumb src={o.thumbnail_url ?? o.photo_url} alt={o.title ?? o.id} />
+              <div className="grow">
+                <div className="title">{[o.brand, o.model].filter(Boolean).join(" ")}</div>
+                <div className="small muted">
+                  {o.id}
+                  {sizeText(o) ? ` · ${sizeText(o)}` : ""}
+                </div>
+              </div>
+            </button>
+          ))}
+        </div>
+      ) : (
+        <div className="small muted">
+          {q.trim() ? "Ничего не нашлось." : "Прошлых заказов этого бренда с фото нет."}
         </div>
       )}
     </div>

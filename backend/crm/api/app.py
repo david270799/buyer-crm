@@ -590,6 +590,14 @@ def create_app(services: Services, config: ApiConfig, lifespan=None) -> FastAPI:
         history = [event_json(e) for e in services.events.for_order(p.actor, order.id)]
         return {"order": order_json(order, p.role), "shipment": shipment, "history": history}
 
+    @app.get("/api/orders/{order_id}/similar")
+    def similar_orders(
+        order_id: str, p: Admin, q: Annotated[str | None, Query(max_length=100)] = None
+    ) -> dict[str, Any]:
+        """«Из прошлого заказа»: earlier orders of the same brand with a photo."""
+        found = services.orders.similar(p.actor, order_id, q)
+        return {"items": [order_json(o, p.role) for o in found]}
+
     @app.get("/api/shipments")
     def list_shipments(p: Any_, limit: Annotated[int, Query(ge=1, le=200)] = 50) -> dict[str, Any]:
         items = services.shipments.list_shipments(p.actor, limit=limit)
