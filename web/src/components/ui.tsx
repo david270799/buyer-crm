@@ -10,6 +10,8 @@ import {
   useState,
 } from "react";
 
+import { createPortal } from "react-dom";
+
 import { useSettings } from "../api/hooks";
 import { formatAmountInput, formatUsdInput, krw, parseAmount, parseUsd, usdToKrw } from "../lib/format";
 import { motionAllowed } from "../lib/skin";
@@ -77,7 +79,10 @@ export function Sheet({
       document.body.style.overflow = overflow;
     };
   }, [onClose]);
-  return (
+  // Always on top of the page (the owner, 28.11.2026): opened from the order
+  // panel on a wide screen, the sheet sat in the panel's layer and rows of the
+  // list beside it were drawn over it. A portal to <body> leaves every layer.
+  return createPortal(
     <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className="sheet" role="dialog" aria-modal="true" aria-label={title}>
         <div className="sheet-head">
@@ -89,7 +94,8 @@ export function Sheet({
         {children}
         {footer && <div className="actions">{footer}</div>}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 

@@ -32,10 +32,9 @@ export function useShare(make: () => Promise<Blob>, name: string): { start: () =
   };
   const ui = (
     <>
-      {/* In a portal: the balance card's buttons sit in a transformed box,
-          which would trap a fixed sheet inside the card. */}
-      {asking &&
-        createPortal(
+      {/* Sheet renders in a portal itself (the balance card's buttons sit in a
+          transformed box, which would trap a fixed sheet inside the card). */}
+      {asking && (
         <Sheet title="Картинка" onClose={() => setAsking(false)}>
           <div className="stack" style={{ gap: 10 }}>
             <button className="btn primary block" onClick={() => run("send")}>
@@ -45,9 +44,8 @@ export function useShare(make: () => Promise<Blob>, name: string): { start: () =
               <Download size={18} /> Скачать
             </button>
           </div>
-        </Sheet>,
-          document.body,
-        )}
+        </Sheet>
+      )}
       <ShareLoading busy={busy} />
     </>
   );
