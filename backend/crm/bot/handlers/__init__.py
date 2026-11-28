@@ -11,6 +11,7 @@ from crm.bot.handlers import (
     orders,
     shipments,
     showcase,
+    templates,
     topics,
 )
 from crm.config import Settings
@@ -28,6 +29,7 @@ def build_router(services: Services, settings: Settings) -> Router:
         orders.build(),
         shipments.build(),
         finance.build(),
+        templates.build(services),  # «🔁 Из прошлого заказа» under order questions
         arrival.build(services, settings),  # before the intake: «N5» photos are arrivals
         # Before the intake too: screenshots in the «Витрина» topic are not orders.
         showcase.build(services, settings),  # a shop link from the admin → draft

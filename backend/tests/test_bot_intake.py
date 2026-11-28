@@ -724,3 +724,42 @@ async def test_size_written_into_the_caption_later_is_taken(db, env):
     # A size already there is never replaced.
     await e["edit"](post, "41")
     assert db.get("orders", order_id)["size"] == "39"
+
+
+async def test_question_offers_the_photo_and_name_of_an_earlier_order(db, env):
+    """«🔁 Из прошлого заказа» under «❓ нужно проверить» (the owner, 28.11.2026)."""
+    from aiogram.methods import EditMessageText, SendMessage, SendPhoto
+
+    seed_order(
+        db,
+        "N1",
+        brand="Nike",
+        model="Air Max 95",
+        photo_url="/media/orders/good.webp",
+        thumbnail_url="/media/orders/good_t.webp",
+        category="shoes",
+    )
+    e = env(FakeGemini())
+    await e["photo"]("NIKE")  # brand only, no size: the bot asks
+    [order_id] = [i for i in db.list_ids("orders") if i != "N1"]
+    question = [
+        m
+        for m in e["session"].sent
+        if isinstance(m, (SendMessage, SendPhoto))
+        and "нужно проверить" in (m.caption or m.text or "")
+    ][-1]
+    first = question.reply_markup.inline_keyboard[0][0]
+    assert first.text == "🔁 Из прошлого заказа"
+    await e["press"](first.callback_data)
+    listing = e["session"].messages(ADMIN_TG)[-1]
+    assert "<b>N1</b> · Nike Air Max 95" in listing.text
+    take = listing.reply_markup.inline_keyboard[0][0]
+    assert take.text == "N1"
+    await e["press"](take.callback_data)
+    order = db.get("orders", order_id)
+    assert (order["brand"], order["model"]) == ("Nike", "Air Max 95")
+    assert order["photo_url"] == "/media/orders/good.webp" and order["category"] == "shoes"
+    edited = [m for m in e["session"].sent if isinstance(m, EditMessageText)][-1]
+    assert "взяты из N1" in edited.text
+    await e["press"](first.callback_data, user_id=CLIENT_TG)  # not an admin: nothing
+    assert e["session"].messages(CLIENT_TG) == []

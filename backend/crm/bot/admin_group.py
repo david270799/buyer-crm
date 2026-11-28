@@ -97,21 +97,29 @@ async def tell_admins(
     mini_app: str | None = None,
     target: str | None = None,
     kind: str = NOTIFICATIONS,
+    buttons: list[list[InlineKeyboardButton]] | None = None,
 ) -> bool:
     """Send `text` (and a photo: file_id or ready input) to the admins.
-    `target` adds «Открыть в CRM». True when someone got it."""
+    `target` adds «Открыть в CRM», `buttons` go above it. True when someone got it."""
     group = admin_group(services)
     thread = group.topic(kind)
     if thread is not None and group.chat_id is not None:
-        markup = await _markup(bot, mini_app, target, in_group=True)
+        markup = _with(buttons, await _markup(bot, mini_app, target, in_group=True))
         if await _send(bot, group.chat_id, text, photo, markup, thread):
             return True
         logger.warning("The admin group refused a message: sending privately")
-    markup = await _markup(bot, mini_app, target, in_group=False)
+    markup = _with(buttons, await _markup(bot, mini_app, target, in_group=False))
     sent = False
     for admin_id in sorted(services.roles.admin_ids):
         sent = await _send(bot, admin_id, text, photo, markup, None) or sent
     return sent
+
+
+def _with(
+    buttons: list[list[InlineKeyboardButton]] | None, markup: InlineKeyboardMarkup | None
+) -> InlineKeyboardMarkup | None:
+    rows = [*(buttons or []), *(markup.inline_keyboard if markup else [])]
+    return InlineKeyboardMarkup(inline_keyboard=rows) if rows else None
 
 
 async def _markup(

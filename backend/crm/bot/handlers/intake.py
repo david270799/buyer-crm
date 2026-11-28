@@ -32,6 +32,7 @@ from crm.bot import formatting as fmt
 from crm.bot.access import audience_for
 from crm.bot.admin_group import tell_admins
 from crm.bot.handlers.reply import answer_privately
+from crm.bot.handlers.templates import template_button
 from crm.config import Settings
 from crm.domain.enums import Role
 from crm.domain.errors import CRMError
@@ -133,10 +134,12 @@ class PhotoIntake:
             logger.exception("Could not store an order photo")
             return None
 
-    async def tell_admins(self, bot: Bot, text: str, photo_file_id: str | None = None) -> None:
+    async def tell_admins(
+        self, bot: Bot, text: str, photo_file_id: str | None = None, buttons=None
+    ) -> None:
         """Questions about a new order: «Уведомления» of the admin group or privately."""
         photo = photo_file_id if photo_file_id and len(text) <= 1024 else None
-        await tell_admins(bot, self._services, text, photo=photo)
+        await tell_admins(bot, self._services, text, photo=photo, buttons=buttons)
 
     async def handle(
         self,
@@ -207,7 +210,8 @@ class PhotoIntake:
                 text = fmt.intake_questions(
                     order, open_questions, _sender_name(message), message.caption, link
                 )
-                await self.tell_admins(bot, text, file_id)
+                # A better photo and name from an earlier order (28.11.2026).
+                await self.tell_admins(bot, text, file_id, buttons=[[template_button(order.id)]])
         except CRMError as exc:
             await self._failed(bot, message, link, exc.user_message)
         except Exception:  # noqa: BLE001 - network, storage: can be resent
