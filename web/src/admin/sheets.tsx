@@ -727,7 +727,7 @@ interface ShipmentFormValue {
   watch_count: number;
 }
 
-const WATCH_PRICE_USD = 10;
+const WATCH_PRICE_USD = 15; // $10 → $15 (the owner, 28.11.2026)
 
 /** Watches in the parcel: − n +, priced in $ at the rate (owner, 12.10). */
 function WatchesField({ count, onChange, rate, price }: { count: number; onChange: (n: number) => void; rate: number | null; price: number }) {
@@ -1181,7 +1181,8 @@ export function ShipmentEditSheet({ shipment, onClose }: { shipment: Shipment; o
   // Watches keep the rate fixed when they were first charged.
   const currentRate = useSettings().data?.krw_per_usd ?? null;
   const rate = shipment.watch_krw_per_usd ?? currentRate;
-  const watchPrice = shipment.watch_price_usd ?? WATCH_PRICE_USD;
+  // A shipment whose watches were charged keeps its price; otherwise the current one.
+  const watchPrice = shipment.watch_charged_krw ? (shipment.watch_price_usd ?? WATCH_PRICE_USD) : WATCH_PRICE_USD;
   const watchCost = rate ? Math.round(form.watch_count * watchPrice * rate) : 0;
   const watchDelta = form.watch_count === (shipment.watch_count ?? 0) ? 0 : -(watchCost - (shipment.watch_charged_krw ?? 0));
   const noRate = form.watch_count > 0 && !rate;

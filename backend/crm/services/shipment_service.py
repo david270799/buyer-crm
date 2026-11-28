@@ -46,9 +46,10 @@ from crm.services.sequences import SequenceAllocator
 from crm.storage import Database, DocumentExistsError, Transaction
 
 SHIPMENT_COUNTER = "shipments"
-# Watches ship at a fixed price each (owner, 12.10), charged in KRW at the rate
-# fixed when they are first charged.
-WATCH_PRICE_USD = 10
+# Watches ship at a fixed price each (owner, 12.10; $10 → $15 on 28.11.2026),
+# charged in KRW at the rate fixed when they are first charged. A shipment whose
+# watches were already charged keeps its own price.
+WATCH_PRICE_USD = 15
 MAX_WATCHES = 50
 _MAX_TEXT = 2000
 _MAX_WEIGHT_KG = 1000
@@ -822,7 +823,8 @@ class ShipmentService:
         """Read phase: what the watches line costs. The rate is fixed the first
         time watches are charged; later count changes reuse it."""
         rate = shipment.watch_krw_per_usd if shipment else None
-        price = (shipment.watch_price_usd if shipment else None) or WATCH_PRICE_USD
+        charged = bool(shipment and shipment.watch_charged_krw)
+        price = (shipment.watch_price_usd if charged and shipment else None) or WATCH_PRICE_USD
         if count and rate is None:
             rate = self._settings.get_general(tx).krw_per_usd
             if rate is None:

@@ -565,11 +565,11 @@ def test_shipment_with_watches_over_the_api(db, api):
         json={"order_ids": ["5", "7"], "shipping_cost_krw": 50_000, "watch_count": 2},
     ).json()
     assert created["change"]["amount_krw"] == -50_000
-    assert created["watch_change"]["amount_krw"] == -27_000
+    assert created["watch_change"]["amount_krw"] == -40_500  # 2 × $15 × 1350
     assert created["shipment"]["watch_count"] == 2
     patched = api("PATCH", "/api/shipments/1", json={"watch_count": 1}).json()
-    assert patched["watch_change"]["amount_krw"] == 13_500
-    assert balance(db) == START_BALANCE - 50_000 - 13_500
+    assert patched["watch_change"]["amount_krw"] == 20_250
+    assert balance(db) == START_BALANCE - 50_000 - 20_250
 
 
 def test_client_marks_a_shipment_delivered_and_nothing_else(db, api):

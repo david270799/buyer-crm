@@ -115,7 +115,7 @@ export interface Shipment {
   order_count: number;
   comment: string | null;
   created_at: string | null;
-  /** Watches in the parcel ($10 each, a separate balance line). */
+  /** Watches in the parcel ($15 each, a separate balance line). */
   watch_count?: number;
   /** Every order delivered → «Доставлена», otherwise «В пути». */
   delivered?: boolean;
