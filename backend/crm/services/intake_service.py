@@ -26,6 +26,7 @@ from crm.domain.events import EventType
 from crm.domain.ids import make_order_id, order_number
 from crm.domain.models import Order
 from crm.repositories import IntakeRepository, OrderRepository
+from crm.services.brands import canonical_brand, known_spellings
 from crm.services.common import Actor, Auditor, Clock
 from crm.services.events import EventRecorder
 from crm.services.image_service import StoredImage
@@ -180,6 +181,8 @@ class IntakeService:
 
         one_product = len(caption_links) < 2
 
+        known = known_spellings(self._db)  # «nike» → «Nike» like the earlier orders
+
         def item_fields(item: PlannedItem) -> dict[str, Any]:
             link = item.link if item.link in caption_links else None
             # «L 80», «42/265»: the usual and the Korean size (owner, 16.10.2026).
@@ -190,7 +193,9 @@ class IntakeService:
                 clothes=category_from_text(recognition.category) == "clothes",
             )
             return {
-                "brand": _safe(_clean_text, _no_links(item.brand), "Бренд", _MAX_SHORT_TEXT),
+                "brand": canonical_brand(
+                    _safe(_clean_text, _no_links(item.brand), "Бренд", _MAX_SHORT_TEXT), known
+                ),
                 "model": _safe(_clean_text, _no_links(item.model), "Модель", _MAX_SHORT_TEXT),
                 "size": _safe(_clean_text, size, "Размер", _MAX_SHORT_TEXT),
                 "size_kr": _safe(_clean_text, size_kr, "Корейский размер", _MAX_SHORT_TEXT),

@@ -43,6 +43,7 @@ from crm.repositories import (
     SettingsRepository,
     ShipmentRepository,
 )
+from crm.services.brands import canonical_brand, known_spellings
 from crm.services.common import (
     UNSET,
     Actor,
@@ -618,6 +619,8 @@ class OrderService:
         changes = _clean_update_fields(provided_fields(update))
         if not changes:
             raise ValidationError("Нет изменений.")
+        if changes.get("brand"):
+            changes["brand"] = canonical_brand(changes["brand"], known_spellings(self._db))
 
         def fn(tx: Transaction) -> Order:
             order = self._require_order(tx, order_id)
@@ -782,7 +785,9 @@ class OrderService:
         _check_price(new.purchase_price, "Закупочная цена", allow_zero=True)
         _check_price(new.client_price, "Цена для клиента", allow_zero=True)
         fields = {
-            "brand": _clean_text(new.brand, "Бренд", _MAX_SHORT_TEXT),
+            "brand": canonical_brand(
+                _clean_text(new.brand, "Бренд", _MAX_SHORT_TEXT), known_spellings(self._db)
+            ),
             "model": _clean_text(new.model, "Модель", _MAX_SHORT_TEXT),
             "size": _clean_text(new.size, "Размер", _MAX_SHORT_TEXT),
             "size_kr": _clean_text(new.size_kr, "Корейский размер", _MAX_SHORT_TEXT),

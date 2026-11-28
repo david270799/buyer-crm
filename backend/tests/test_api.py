@@ -805,7 +805,5 @@ def test_earlier_orders_of_the_same_brand_for_a_better_photo(db, api):
         "N1",
     ]
     # An order with no brand: every brand, narrowed by the search.
-    assert [i["id"] for i in api("GET", "/api/orders/N6/similar?q=samba").json()["items"]] == [
-        "N4"
-    ]
+    assert [i["id"] for i in api("GET", "/api/orders/N6/similar?q=samba").json()["items"]] == ["N4"]
     assert api("GET", "/api/orders/N5/similar", who=CLIENT_TG).status_code == 403
