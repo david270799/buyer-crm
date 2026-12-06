@@ -3098,6 +3098,14 @@ button.photo-tile {
     border-radius: 12px;
   }
 
+  /* The sidebar's link rule (a row, icon on the left) also hit the bell:
+     its icon sat 9 px left of the middle (the owner, 06.12.2026). */
+  .sidebar .side-actions a.bell {
+    display: grid;
+    place-items: center;
+    justify-content: center;
+  }
+
   .side-btn {
     display: flex;
     align-items: center;
@@ -3760,10 +3768,12 @@ button.photo-tile {
   right: -6px;
   width: 22px;
   height: 22px;
+  padding: 0; /* the browser's own button padding pushed the × 2 px aside */
   border-radius: 50%;
   border: 0;
   display: grid;
   place-items: center;
+  line-height: 0;
   background: var(--text);
   color: var(--bg);
   cursor: pointer;
