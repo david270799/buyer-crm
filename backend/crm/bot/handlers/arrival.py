@@ -43,12 +43,19 @@ PICK = "arr:"
 PHOTO_PICK = "arp:"  # «this photo is order N5»: arp:{token}:{order}
 PHOTO_NEW = "arn:"  # «this photo is a new order»
 WAIT_SECONDS = 15 * 60
-SERIES_SECONDS = 30
+SERIES_SECONDS = 10  # 30 → 10 s (the owner, 06.12.2026)
 MAX_LISTED = 40  # full names under the question; a Telegram message holds 4096 characters
 # «N5», «n 5», «#5», «№5», Cyrillic «Н5»: a bare «42» stays a size of a new order.
 _ORDER_CAPTION = re.compile(r"^\s*[NnНн#№]\s*(\d{1,6})\s*$")
 
 ARRIVAL_BUTTON = InlineKeyboardButton(text="📦 Пришло на склад", callback_data=LIST)
+FINISH = "ard:"  # not «arr:…»: that prefix is a pick of an order
+# «Закончил»: the photos of this order are all in, the next ones are another
+# order — without waiting for the pause to run out (the owner, 06.12.2026).
+FINISH_BUTTON = InlineKeyboardButton(
+    text="✅ Закончил — следующий заказ", callback_data=f"{FINISH}next"
+)
+AFTER_CHECK = InlineKeyboardMarkup(inline_keyboard=[[FINISH_BUTTON], [ARRIVAL_BUTTON]])
 
 
 def caption_order(text: str | None) -> str | None:
@@ -244,7 +251,7 @@ def build(services: Services, settings: Settings) -> Router:
             text,
             chat_id=wait.chat.id,
             message_id=wait.message_id,
-            reply_markup=InlineKeyboardMarkup(inline_keyboard=[[ARRIVAL_BUTTON]]),
+            reply_markup=AFTER_CHECK,
         )
 
     async def on_command(message: Message, actor: Actor | None) -> None:
@@ -257,6 +264,20 @@ def build(services: Services, settings: Settings) -> Router:
         await query.answer()
         if actor is not None and isinstance(query.message, Message):
             await show_list(query.message, actor)
+
+    async def on_finish(query: CallbackQuery, actor: Actor | None) -> None:
+        """The order's photos are done: the next photo asks «Какой это заказ?»."""
+        user_id = query.from_user.id
+        run = series.pop(user_id, None)
+        waiting_for.pop(user_id, None)
+        await query.answer(f"{run.order_id}: готово" if run else "Готово")
+        if actor is None or not isinstance(query.message, Message):
+            return
+        with contextlib.suppress(Exception):
+            await query.message.edit_reply_markup(
+                reply_markup=InlineKeyboardMarkup(inline_keyboard=[[ARRIVAL_BUTTON]])
+            )
+        await show_list(query.message, actor)
 
     async def on_pick(query: CallbackQuery) -> None:
         order_id = normalize_order_id((query.data or "")[len(PICK) :])
@@ -312,7 +333,8 @@ def build(services: Services, settings: Settings) -> Router:
                 total = await add_extras(bot, actor, run, [message])
                 if total:
                     await message.reply(
-                        f"📷 Фото добавлено к {fmt.e(run.order_id)} (ещё фото: {total})"
+                        f"📷 Фото добавлено к {fmt.e(run.order_id)} (ещё фото: {total})",
+                        reply_markup=InlineKeyboardMarkup(inline_keyboard=[[FINISH_BUTTON]]),
                     )
                 return
             token = asked_by.get(user_id)
@@ -334,6 +356,7 @@ def build(services: Services, settings: Settings) -> Router:
         on_photo_pick, F.data.startswith(PHOTO_PICK), HasRole(Role.ADMIN)
     )
     router.callback_query.register(on_photo_new, F.data.startswith(PHOTO_NEW), HasRole(Role.ADMIN))
+    router.callback_query.register(on_finish, F.data.startswith(FINISH), HasRole(Role.ADMIN))
     router.callback_query.register(on_pick, F.data.startswith(PICK), HasRole(Role.ADMIN))
     router.message.register(on_photo, _ArrivalFilter(is_admin_photo))
     return router

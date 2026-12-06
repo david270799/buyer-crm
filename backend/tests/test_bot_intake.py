@@ -763,3 +763,30 @@ async def test_question_offers_the_photo_and_name_of_an_earlier_order(db, env):
     assert "взяты из N1" in edited.text
     await e["press"](first.callback_data, user_id=CLIENT_TG)  # not an admin: nothing
     assert e["session"].messages(CLIENT_TG) == []
+
+
+async def test_finished_button_ends_the_series_at_once(db, env):
+    """«✅ Закончил — следующий заказ» (the owner, 06.12.2026): the next photo is
+    another order, without waiting for the pause to run out."""
+    from aiogram.methods import EditMessageText
+
+    from crm.bot.handlers.arrival import SERIES_SECONDS
+    from crm.domain.enums import Role
+    from crm.services.common import Actor
+
+    assert SERIES_SECONDS == 10
+    e = env(ArrivalGemini())
+    admin = Actor.telegram(ADMIN_TG, Role.ADMIN)
+    for n in (5, 6):
+        seed_order(db, f"N{n}", size="270")
+        e["services"].orders.buy(admin, str(n), 100, 200)
+
+    await e["photo"]("N5", user_id=ADMIN_TG, chat_id=ADMIN_TG)
+    result = [m for m in e["session"].sent if isinstance(m, EditMessageText)][-1]
+    buttons = [b for row in result.reply_markup.inline_keyboard for b in row]
+    assert [b.text for b in buttons] == ["✅ Закончил — следующий заказ", "📦 Пришло на склад"]
+    await e["press"](buttons[0].callback_data)
+    assert "Какой заказ пришёл" in e["session"].to(ADMIN_TG)[-1]
+    await e["photo"](None, user_id=ADMIN_TG, chat_id=ADMIN_TG)  # right away
+    assert db.get("orders", "N5").get("arrival_photos", []) == []  # not added to N5
+    assert "Какой это заказ" in e["session"].to(ADMIN_TG)[-1]
