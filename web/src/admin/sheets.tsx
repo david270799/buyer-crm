@@ -144,7 +144,7 @@ export function AiFillButton({
  * open it from a <label> around a hidden input (the owner's «Добавить фото»
  * did nothing, 28.10.2026), so the button calls input.click() itself and the
  * input is only visually hidden, not display: none. */
-function PhotoPick({
+export function PhotoPick({
   className,
   label,
   disabled,

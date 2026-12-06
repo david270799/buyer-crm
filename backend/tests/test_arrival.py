@@ -144,3 +144,35 @@ def test_shoe_length_decides_not_the_eu_size():
     assert _note(MATCH, "Привезли другой размер (27.5 см вместо 27.0 см)") is None
     assert _note(MATCH, "Другой цвет") == "Другой цвет"
     assert (_mm("42"), _mm("95"), _mm("100"), _mm("9.5")) == (None, None, None, None)
+
+
+def test_warehouse_photos_are_deleted_and_added_by_hand(db, services, admin, client_actor):
+    """The owner (06.12.2026): photos of another item sent by mistake."""
+    from crm.domain.errors import PermissionDeniedError, ValidationError
+
+    a = {"photo_url": "/media/orders/a.webp", "thumbnail_url": "/media/orders/a_t.webp"}
+    b = {"photo_url": "/media/orders/b.webp", "thumbnail_url": "/media/orders/b_t.webp"}
+    c = {"photo_url": "/media/orders/c.webp", "thumbnail_url": "/media/orders/c_t.webp"}
+    seed_order(
+        db,
+        "N5",
+        status="warehouse",
+        arrival_photo_url=a["photo_url"],
+        arrival_thumbnail_url=a["thumbnail_url"],
+        arrival_photos=[b],
+        arrival_check={"status": "match"},
+        review_ko="좋아요",
+    )
+    arrival = services.arrival
+    order = arrival.set_photos(admin, "N5", [a, c])  # b deleted, c added: the check stays
+    assert order.arrival_photo_url == a["photo_url"] and order.arrival_photos == [c]
+    assert order.arrival_check == {"status": "match"} and order.status.value == "warehouse"
+    order = arrival.set_photos(admin, "N5", [c])  # the checked photo deleted
+    assert order.arrival_photo_url == c["photo_url"] and order.arrival_photos == []
+    assert order.arrival_check is None and order.review_ko is None
+    order = arrival.set_photos(admin, "N5", [])
+    assert order.arrival_photo_url is None and order.status.value == "warehouse"
+    with pytest.raises(ValidationError):
+        arrival.set_photos(admin, "N5", [{"photo_url": "javascript:alert(1)"}])
+    with pytest.raises(PermissionDeniedError):
+        arrival.set_photos(client_actor, "N5", [a])

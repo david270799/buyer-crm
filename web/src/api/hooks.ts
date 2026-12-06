@@ -413,6 +413,16 @@ export const useArrival = (id: string) => {
   });
 };
 
+/** Warehouse photos deleted or added by hand (06.12.2026); the first is the main one. */
+export const useArrivalPhotos = (id: string) => {
+  const refresh = useInvalidateAll();
+  return useMutation({
+    mutationFn: (photos: { photo_url: string; thumbnail_url: string | null }[]) =>
+      put<{ order: Order }>(`/api/orders/${id}/arrival-photos`, { photos }),
+    onSuccess: refresh,
+  });
+};
+
 /** The shop bubbles of the buy form (admin). */
 export const useShops = () =>
   useQuery({ queryKey: ["shops"], queryFn: () => get<{ names: string[] }>("/api/settings/shops") });

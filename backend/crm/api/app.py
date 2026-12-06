@@ -127,6 +127,10 @@ class ArrivalIn(BaseModel):
     thumbnail_url: str | None = Field(default=None, max_length=500)
 
 
+class ArrivalPhotosIn(BaseModel):
+    photos: list[ArrivalIn] = Field(max_length=11)
+
+
 class ShowcaseAddIn(BaseModel):
     # A shop link, or a model number alone («SYXS106», 02.11.2026).
     url: str = Field(min_length=4, max_length=2000)
@@ -793,6 +797,15 @@ def create_app(services: Services, config: ApiConfig, lifespan=None) -> FastAPI:
             "change": change_json(result.shipping_change),
             "watch_change": change_json(result.watch_change),
         }
+
+    @app.put("/api/orders/{order_id}/arrival-photos")
+    def order_arrival_photos(order_id: str, body: ArrivalPhotosIn, p: Admin) -> dict[str, Any]:
+        """Warehouse photos deleted or added by hand (06.12.2026)."""
+        if services.arrival is None:
+            raise ConfigurationError("«Пришло на склад» не настроено.")
+        photos = [photo.model_dump() for photo in body.photos]
+        order = services.arrival.set_photos(p.actor, order_id, photos)
+        return {"order": order_json(order, p.role)}
 
     @app.post("/api/orders/{order_id}/arrival")
     def order_arrival(order_id: str, body: ArrivalIn, p: Admin) -> dict[str, Any]:

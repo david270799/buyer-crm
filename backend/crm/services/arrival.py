@@ -18,6 +18,7 @@ from crm.domain.ids import normalize_order_id
 from crm.domain.models import Order
 from crm.repositories import OrderRepository
 from crm.services.common import Actor, Auditor, Clock, require_admin
+from crm.services.order_service import _clean_photo_url
 from crm.services.recognition import MIN_CONFIDENCE, RecognitionError
 from crm.storage import Database, Transaction
 
@@ -158,6 +159,60 @@ class ArrivalService:
             self._db, self._clock, self._orders, self._auditor, actor, order_id, photos
         )
 
+    def set_photos(self, actor: Actor, order_id: str, photos: list[dict[str, str | None]]) -> Order:
+        """The warehouse photos as the admin arranged them in the Mini App (the
+        owner, 06.12.2026: photos of another item sent by mistake are deleted
+        there, others added). The first is the main one. The size check and the
+        review were made from the main photo: they go when it is removed.
+        The status and money never change here."""
+        require_admin(actor)
+        order_id = normalize_order_id(order_id)
+        cleaned = []
+        for photo in photos[: MAX_EXTRA_PHOTOS + 1]:
+            url = _clean_photo_url(photo.get("photo_url"), "Фото")
+            if url:
+                thumb = _clean_photo_url(photo.get("thumbnail_url"), "Миниатюра") or url
+                cleaned.append({"photo_url": url, "thumbnail_url": thumb})
+        now = self._clock.now()
+
+        def fn(tx: Transaction) -> bool:
+            order = self._orders.get(tx, order_id)
+            if order is None:
+                raise NotFoundError(f"Заказ {order_id} не найден.")
+            main = cleaned[0] if cleaned else None
+            fields: dict[str, Any] = {
+                "arrival_photo_url": main["photo_url"] if main else None,
+                "arrival_thumbnail_url": main["thumbnail_url"] if main else None,
+                "arrival_photos": cleaned[1:],
+                "updated_at": now,
+                "updated_by": actor.id,
+            }
+            main_removed = bool(order.arrival_photo_url) and (
+                main is None or main["photo_url"] != order.arrival_photo_url
+            )
+            if main_removed:
+                fields.update(arrival_check=None, review_ko=None)
+            self._orders.update(tx, order_id, fields)
+            self._auditor.record(
+                tx,
+                actor,
+                now,
+                action="order.arrival_photos_set",
+                entity_type="order",
+                entity_id=order_id,
+                before={
+                    "arrival_photo_url": order.arrival_photo_url,
+                    "arrival_photos": order.arrival_photos,
+                },
+                after={"count": len(cleaned), "check_cleared": main_removed},
+            )
+            return main_removed
+
+        self._db.run_transaction(fn)
+        found = self._orders.get(self._db, order_id)
+        assert found is not None
+        return found
+
     def _recent_reviews(self, limit: int = 8) -> list[str]:
         """The latest reviews: Gemini is told not to repeat their wording."""
         orders = [o for o in self._orders.list_all(self._db) if o.review_ko]
@@ -282,7 +337,7 @@ def add_photos(
     photos: list[dict[str, str | None]],
 ) -> Order:
     """More warehouse photos of an order (the owner, 20.10.2026: 2–3 photos sent
-    within 30 s all go to the card; only the first one is checked by Gemini)."""
+    within a few seconds all go to the card; only the first one is checked by Gemini)."""
     require_admin(actor)
     order_id = normalize_order_id(order_id)
 

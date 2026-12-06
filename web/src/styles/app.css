@@ -3734,3 +3734,48 @@ button.photo-tile {
   color: inherit;
   cursor: pointer;
 }
+
+/* Warehouse photos on the order card: delete one, add more (06.12.2026). */
+.arrival-photos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.arrival-photo {
+  position: relative;
+  width: 64px;
+  height: 64px;
+}
+.arrival-photo img {
+  width: 64px;
+  height: 64px;
+  object-fit: cover;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  display: block;
+}
+.arrival-photo-x {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 0;
+  display: grid;
+  place-items: center;
+  background: var(--text);
+  color: var(--bg);
+  cursor: pointer;
+}
+.arrival-photo-add {
+  width: 64px;
+  height: 64px;
+  border-radius: 10px;
+  border: 1px dashed var(--border);
+  background: none;
+  color: var(--text-2);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}

@@ -1,11 +1,11 @@
-import { Camera, Copy, Loader2 } from "lucide-react";
+import { Camera, Copy, Loader2, Plus, X } from "lucide-react";
 import { sizeText } from "../lib/format";
 import { useState } from "react";
 
-import { useArrival } from "../api/hooks";
+import { uploadImage, useArrival, useArrivalPhotos } from "../api/hooks";
 import type { ArrivalCheck, Order } from "../api/types";
 import { Sheet, errorText, useToast } from "../components/ui";
-import { PhotoInput, type PhotoValue } from "./sheets";
+import { PhotoInput, PhotoPick, type PhotoValue } from "./sheets";
 
 export function arrivalLine(check: ArrivalCheck, order: Order): { text: string; tone: "ok" | "bad" | "muted" } {
   const seen = check.size_seen ?? "—";
@@ -51,23 +51,17 @@ export function ArrivalPanel({ order }: { order: Order }) {
   const [open, setOpen] = useState(false);
   const canSend = order.status === "bought" || order.status === "warehouse";
   const check = order.arrival_check;
-  if (!check && !order.review_ko && !canSend) return null;
+  if (!check && !order.review_ko && !canSend && !order.arrival_photo_url) return null;
   const line = check ? arrivalLine(check, order) : null;
   return (
     <div className="stack" style={{ gap: 8 }}>
       {check && (
-        <div className="row" style={{ gap: 10 }}>
-          {order.arrival_thumbnail_url && (
-            <a href={order.arrival_photo_url ?? order.arrival_thumbnail_url} target="_blank" rel="noopener noreferrer">
-              <img className="arrival-thumb" src={order.arrival_thumbnail_url} alt="Фото со склада" />
-            </a>
-          )}
-          <div className={`small grow arrival-${line?.tone}`}>
-            {line?.text}
-            {check.note && <div className="tiny faint">📝 {check.note}</div>}
-          </div>
+        <div className={`small arrival-${line?.tone}`}>
+          {line?.text}
+          {check.note && <div className="tiny faint">📝 {check.note}</div>}
         </div>
       )}
+      <ArrivalPhotos order={order} />
       {order.review_ko && <ReviewBlock text={order.review_ko} />}
       {canSend && (
         <button className="btn small" style={{ alignSelf: "flex-start" }} onClick={() => setOpen(true)}>
@@ -144,5 +138,72 @@ function ArrivalSheet({ order, onClose }: { order: Order; onClose: () => void })
         </div>
       )}
     </Sheet>
+  );
+}
+
+/** The warehouse photos: × deletes a photo of another item sent by mistake,
+ * «+» adds more (the owner, 06.12.2026). The first is the main one; deleting
+ * it also drops the size check and the review made from it. */
+function ArrivalPhotos({ order }: { order: Order }) {
+  const toast = useToast();
+  const save = useArrivalPhotos(order.id);
+  const [uploading, setUploading] = useState(false);
+  const photos: PhotoValue[] = [
+    ...(order.arrival_photo_url
+      ? [{ photo_url: order.arrival_photo_url, thumbnail_url: order.arrival_thumbnail_url ?? null }]
+      : []),
+    ...(order.arrival_photos ?? []),
+  ];
+  if (!photos.length && order.status !== "warehouse") return null;
+  const put = (next: PhotoValue[], done: string) =>
+    save.mutate(
+      next.filter((p) => p.photo_url).map((p) => ({ photo_url: p.photo_url!, thumbnail_url: p.thumbnail_url })),
+      { onSuccess: () => toast(done), onError: (e) => toast(errorText(e), "error") },
+    );
+  const busy = save.isPending || uploading;
+  return (
+    <div className="arrival-photos">
+      {photos.map((p, i) => (
+        <div key={`${i}-${p.photo_url}`} className="arrival-photo">
+          <a href={p.photo_url ?? undefined} target="_blank" rel="noopener noreferrer">
+            <img src={p.thumbnail_url ?? p.photo_url ?? ""} alt={i === 0 ? "Фото со склада" : "Ещё фото"} />
+          </a>
+          <button
+            type="button"
+            className="arrival-photo-x"
+            aria-label="Удалить фото"
+            disabled={busy}
+            onClick={() => {
+              const text = i === 0 && order.arrival_check
+                ? "Удалить это фото? Проверка размера и отзыв сделаны по нему — они тоже уберутся."
+                : "Удалить это фото?";
+              if (window.confirm(text)) put(photos.filter((_, j) => j !== i), "Фото удалено");
+            }}
+          >
+            <X size={14} />
+          </button>
+        </div>
+      ))}
+      <PhotoPick
+        className="arrival-photo-add"
+        label="Добавить фото"
+        multiple
+        disabled={busy}
+        onFiles={async (files) => {
+          setUploading(true);
+          try {
+            const added: PhotoValue[] = [];
+            for (const file of files) added.push(await uploadImage(file));
+            put([...photos, ...added], added.length > 1 ? `Добавлено фото: ${added.length}` : "Фото добавлено");
+          } catch (error) {
+            toast(errorText(error), "error");
+          } finally {
+            setUploading(false);
+          }
+        }}
+      >
+        {busy ? <Loader2 className="spin" size={18} /> : <Plus size={18} />}
+      </PhotoPick>
+    </div>
   );
 }
