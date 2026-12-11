@@ -143,7 +143,8 @@ function ArrivalSheet({ order, onClose }: { order: Order; onClose: () => void })
 
 /** The warehouse photos: × deletes a photo of another item sent by mistake,
  * «+» adds more (the owner, 06.12.2026). The first is the main one; deleting
- * it also drops the size check and the review made from it. */
+ * it also drops the size check and the review made from it. × deletes at once,
+ * without a question (11.12.2026). */
 function ArrivalPhotos({ order }: { order: Order }) {
   const toast = useToast();
   const save = useArrivalPhotos(order.id);
@@ -161,6 +162,7 @@ function ArrivalPhotos({ order }: { order: Order }) {
       { onSuccess: () => toast(done), onError: (e) => toast(errorText(e), "error") },
     );
   const busy = save.isPending || uploading;
+
   return (
     <div className="arrival-photos">
       {photos.map((p, i) => (
@@ -173,12 +175,9 @@ function ArrivalPhotos({ order }: { order: Order }) {
             className="arrival-photo-x"
             aria-label="Удалить фото"
             disabled={busy}
-            onClick={() => {
-              const text = i === 0 && order.arrival_check
-                ? "Удалить это фото? Проверка размера и отзыв сделаны по нему — они тоже уберутся."
-                : "Удалить это фото?";
-              if (window.confirm(text)) put(photos.filter((_, j) => j !== i), "Фото удалено");
-            }}
+            // At once, no question (the owner, 11.12.2026). Not window.confirm():
+            // Telegram on a phone does not show it and the Mini App froze.
+            onClick={() => put(photos.filter((_, j) => j !== i), "Фото удалено")}
           >
             <X size={14} />
           </button>
