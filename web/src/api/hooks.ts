@@ -1,5 +1,6 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
+import { shrinkPhoto } from "../lib/shrink";
 import { api, get, newIdempotencyKey, patch, post, put, query } from "./client";
 import type {
   ArrivalResult,
@@ -463,10 +464,26 @@ export function useSimilarOrders(orderId: string, q: string, enabled: boolean) {
   });
 }
 
+const UPLOAD_TIMEOUT_MS = 90_000;
+
+/** A photo to the server: made smaller on the phone first, and given up after
+ * 90 s with a clear message instead of «Загружаем…» forever (11.12.2026). */
 export async function uploadImage(file: File): Promise<{ photo_url: string; thumbnail_url: string }> {
+  const photo = await shrinkPhoto(file);
   const form = new FormData();
-  form.append("file", file);
-  return api("/api/images", { method: "POST", body: form });
+  form.append("file", photo, photo === file ? file.name : "photo.jpg");
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), UPLOAD_TIMEOUT_MS);
+  try {
+    return await api("/api/images", { method: "POST", body: form, signal: controller.signal });
+  } catch (error) {
+    if (controller.signal.aborted) {
+      throw new Error("Фото не загрузилось за 90 секунд — проверьте интернет и попробуйте ещё раз.");
+    }
+    throw error;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 // --- «Витрина» (test mode: admin only) -----------------------------------------
