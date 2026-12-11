@@ -1,7 +1,7 @@
 import { Camera, CheckCheck, History, Loader2, Plus, Sparkles, Split, Undo2, X } from "lucide-react";
 import { CategoryPicker } from "../shared/CategoryPicker";
 import { ShopPicker } from "./ShopPicker";
-import { type ReactNode, useRef, useState } from "react";
+import { type ReactNode, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import {
@@ -140,10 +140,11 @@ export function AiFillButton({
   );
 }
 
-/** A button that opens the photo picker. Telegram on Android does not always
- * open it from a <label> around a hidden input (the owner's «Добавить фото»
- * did nothing, 28.10.2026), so the button calls input.click() itself and the
- * input is only visually hidden, not display: none. */
+/** A button that opens the photo picker. The file input itself lies, invisible,
+ * over the whole button, so the finger taps the input directly: Telegram on
+ * Android ignored a <label> around a hidden input (28.10.2026) and froze on a
+ * script calling input.click() (the owner, 11.12.2026: «галерею даже не
+ * открывает, всё зависает»). A direct tap is what every browser allows. */
 export function PhotoPick({
   className,
   label,
@@ -159,27 +160,23 @@ export function PhotoPick({
   onFiles: (files: File[]) => void;
   children: ReactNode;
 }) {
-  const input = useRef<HTMLInputElement>(null);
   return (
-    <>
-      <button type="button" className={className} disabled={disabled} aria-label={label} onClick={() => input.current?.click()}>
-        {children}
-      </button>
+    <span className={`photo-pick ${className} ${disabled ? "is-disabled" : ""}`}>
+      {children}
       <input
-        ref={input}
         type="file"
         accept="image/*"
         multiple={multiple}
-        className="file-input"
-        tabIndex={-1}
-        aria-hidden="true"
+        disabled={disabled}
+        aria-label={label ?? (typeof children === "string" ? children : "Добавить фото")}
+        className="photo-pick-input"
         onChange={(e) => {
           const files = Array.from(e.target.files ?? []);
           e.target.value = "";
           if (files.length) onFiles(files);
         }}
       />
-    </>
+    </span>
   );
 }
 
