@@ -1,6 +1,7 @@
 from aiogram import Router
 
 from crm.bot.handlers import (
+    app_login,
     arrival,
     client_buttons,
     common,
@@ -23,6 +24,7 @@ def build_router(services: Services, settings: Settings) -> Router:
     root = Router(name="root")
     # Order matters: the fallback must stay last.
     root.include_routers(
+        app_login.build(),  # /start applogin_… before the plain /start
         common.build(),
         topics.build(services),  # /topic in the admin's group
         client_buttons.build(),  # «💰 Баланс» / «📦 Получил посылку»

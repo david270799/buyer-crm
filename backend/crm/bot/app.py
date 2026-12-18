@@ -54,6 +54,7 @@ ADMIN_COMMANDS = [
     BotCommand(command="server", description="Сервер: память, диск, нагрузка"),
     BotCommand(command="arrived", description="Пришло на склад: фото → проверка размера"),
     BotCommand(command="pin", description="PIN для Mini App (/pin off — сбросить)"),
+    BotCommand(command="applogout", description="Выйти из приложения CRM на всех телефонах"),
     BotCommand(command="help", description="Все команды"),
 ]
 

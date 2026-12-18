@@ -1,6 +1,7 @@
 """FastAPI app for the Mini App (client and admin) — thin layer over services.
 
-Authentication: every request carries `Authorization: tma <initData>`.
+Authentication: every request carries `Authorization: tma <initData>` (the
+Android app: `app <token>` from «вход через бота», admin only).
 The signature is checked server-side (crm.api.telegram_auth), then the role
 comes from RoleResolver (admins from env, the client from the database).
 
@@ -24,6 +25,7 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Annotated, Any, Literal
 
+import httpx
 from fastapi import Depends, FastAPI, File, Query, Request, UploadFile
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
@@ -164,6 +166,10 @@ class CartLineIn(BaseModel):
 
 class ShowcaseOrderIn(BaseModel):
     items: list[CartLineIn] = Field(min_length=1, max_length=20)
+
+
+class AppPollIn(BaseModel):
+    nonce: str = Field(min_length=20, max_length=100)
 
 
 class ShopsIn(BaseModel):
@@ -484,6 +490,16 @@ def create_app(services: Services, config: ApiConfig, lifespan=None) -> FastAPI:
                 raise ApiError(
                     401, "unauthorized", "Сессия недействительна. Откройте Mini App заново."
                 ) from None
+        elif scheme == "app" and services.app_login is not None:
+            # The Android app (18.12.2026): a token from «вход через бота».
+            user_id = services.app_login.resolve(value.strip())
+            if user_id is None:
+                raise ApiError(
+                    401, "app_signed_out", "Вход в приложение закончился. Войдите снова."
+                )
+            if services.roles.resolve(user_id) is not Role.ADMIN:
+                raise ApiError(403, "forbidden", "Приложение — только для администратора.")
+            user = TelegramUser(id=user_id)
         elif scheme == "demo" and config.demo:
             wanted = value.strip().lower()
             user_id = config.demo_admin_id if wanted == "admin" else config.demo_client_id
@@ -1054,6 +1070,49 @@ def create_app(services: Services, config: ApiConfig, lifespan=None) -> FastAPI:
                 p.actor, services.notifications.get_settings(p.actor)
             ),
         }
+
+    # --- the Android app: «вход через бота» (no sign-in needed to ask) -------
+
+    def bot_username() -> str | None:
+        cached = getattr(app.state, "bot_username", None)
+        if cached or not config.bot_token:
+            return cached
+        try:
+            reply = httpx.get(f"https://api.telegram.org/bot{config.bot_token}/getMe", timeout=10)
+            name = reply.json().get("result", {}).get("username")
+        except Exception:  # noqa: BLE001 — no network: the app shows the start text instead
+            logger.warning("getMe failed for the app login link")
+            return None
+        app.state.bot_username = name
+        return name
+
+    @app.post("/api/app/login")
+    def app_login_start() -> dict[str, Any]:
+        if services.app_login is None:
+            raise ConfigurationError("Вход в приложение не поддерживается.")
+        started = services.app_login.start()
+        start = f"applogin_{started.login_id}"
+        name = bot_username()
+        return {
+            "nonce": started.nonce,
+            "code": started.code,
+            "start": start,
+            "link": f"https://t.me/{name}?start={start}" if name else None,
+        }
+
+    @app.post("/api/app/login/poll")
+    def app_login_poll(body: AppPollIn) -> dict[str, Any]:
+        if services.app_login is None:
+            raise ConfigurationError("Вход в приложение не поддерживается.")
+        status, token = services.app_login.poll(body.nonce)
+        return {"status": status, "token": token}
+
+    @app.post("/api/app/logout")
+    def app_logout(request: Request, p: Admin) -> dict[str, Any]:
+        scheme, _, value = request.headers.get("authorization", "").partition(" ")
+        if scheme.lower() == "app" and services.app_login is not None:
+            services.app_login.logout(p.actor, value.strip())
+        return {"ok": True}
 
     @app.get("/api/security")
     def security_status(p: Admin) -> dict[str, Any]:

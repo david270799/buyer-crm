@@ -16,6 +16,7 @@ from crm.repositories import (
     ShowcaseRepository,
 )
 from crm.services.admin_group import AdminGroupService
+from crm.services.app_login import AppLoginService
 from crm.services.arrival import ArrivalService
 from crm.services.auth import RoleResolver
 from crm.services.client_service import ClientService
@@ -62,6 +63,7 @@ class Services:
     reactions: ReactionService | None = None
     profit: ProfitService | None = None
     security: SecurityService | None = None
+    app_login: AppLoginService | None = None
     groups: GroupService | None = None
     arrival: ArrivalService | None = None
     showcase: ShowcaseService | None = None
@@ -142,6 +144,7 @@ def build_services(
         reactions=ReactionService(db, clock, orders_repo, recorder),
         profit=ProfitService(db, clock, profit_repo, auditor),
         security=SecurityService(db, clock, auditor),
+        app_login=AppLoginService(db, clock, auditor),
         groups=GroupService(db, clock, auditor, allowed_chat_ids),
         arrival=ArrivalService(db, clock, orders_repo, order_service, auditor, recognizer),
         showcase=ShowcaseService(
