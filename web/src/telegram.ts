@@ -20,6 +20,8 @@ interface TelegramWebApp {
   downloadFile?(params: { url: string; file_name: string }, callback?: (accepted: boolean) => void): void;
   // Bot API 8.0: a shortcut to the Mini App on the phone's home screen.
   addToHomeScreen?(): void;
+  // Bot API 7.2: fingerprint / Face ID.
+  BiometricManager?: BiometricManager;
   checkHomeScreenStatus?(callback: (status: HomeScreenStatus) => void): void;
   onEvent(event: string, handler: () => void): void;
   offEvent?(event: string, handler: () => void): void;
@@ -28,6 +30,18 @@ interface TelegramWebApp {
     notificationOccurred(type: "success" | "error" | "warning"): void;
     selectionChanged(): void;
   };
+}
+
+interface BiometricManager {
+  isInited: boolean;
+  isBiometricAvailable: boolean;
+  biometricType: "finger" | "face" | "unknown";
+  isAccessRequested: boolean;
+  isAccessGranted: boolean;
+  init(callback?: () => void): void;
+  requestAccess(params: { reason?: string }, callback?: (granted: boolean) => void): void;
+  authenticate(params: { reason?: string }, callback?: (ok: boolean, token?: string) => void): void;
+  openSettings(): void;
 }
 
 /** What Telegram says about the home-screen shortcut. «unknown»: the
@@ -257,4 +271,81 @@ export function onHomeScreenResult(onAdded: () => void, onFailed: () => void): (
     app.offEvent?.("homeScreenAdded", onAdded);
     app.offEvent?.("homeScreenFailed", onFailed);
   };
+}
+
+// --- fingerprint / Face ID instead of the PIN (Bot API 7.2, 18.12.2026) ------
+
+export interface Biometrics {
+  available: boolean;
+  granted: boolean;
+  kind: "finger" | "face" | "unknown";
+}
+
+function biometricManager(): BiometricManager | null {
+  const app = webApp();
+  try {
+    return app?.BiometricManager && app.isVersionAtLeast("7.2") ? app.BiometricManager : null;
+  } catch {
+    return null;
+  }
+}
+
+/** What the phone can do; null outside Telegram or on old versions. */
+export function biometrics(): Promise<Biometrics | null> {
+  const manager = biometricManager();
+  if (!manager) return Promise.resolve(null);
+  const read = (): Biometrics => ({
+    available: manager.isBiometricAvailable,
+    granted: manager.isAccessGranted,
+    kind: manager.biometricType,
+  });
+  if (manager.isInited) return Promise.resolve(read());
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => resolve(null), 3000);
+    try {
+      manager.init(() => {
+        clearTimeout(timer);
+        resolve(read());
+      });
+    } catch {
+      clearTimeout(timer);
+      resolve(null);
+    }
+  });
+}
+
+/** Telegram asks once whether the CRM may use the fingerprint / Face ID. */
+export function requestBiometricAccess(reason: string): Promise<boolean> {
+  const manager = biometricManager();
+  if (!manager) return Promise.resolve(false);
+  if (manager.isAccessGranted) return Promise.resolve(true);
+  return new Promise((resolve) => {
+    try {
+      manager.requestAccess({ reason }, (granted) => resolve(Boolean(granted)));
+    } catch {
+      resolve(false);
+    }
+  });
+}
+
+/** The fingerprint / Face ID prompt; true when the owner was recognised. */
+export function biometricUnlock(reason: string): Promise<boolean> {
+  const manager = biometricManager();
+  if (!manager?.isAccessGranted) return Promise.resolve(false);
+  return new Promise((resolve) => {
+    try {
+      manager.authenticate({ reason }, (ok) => resolve(Boolean(ok)));
+    } catch {
+      resolve(false);
+    }
+  });
+}
+
+/** Telegram's own settings, where access can be taken back. */
+export function openBiometricSettings(): void {
+  try {
+    biometricManager()?.openSettings();
+  } catch {
+    /* nothing to open */
+  }
 }

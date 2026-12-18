@@ -1,10 +1,17 @@
-import { Delete, Lock } from "lucide-react";
+import { Delete, Fingerprint, Lock, ScanFace } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 
 import { ApiError, post, put } from "../api/client";
 import { useSecurity } from "../api/hooks";
 import { errorText, Sheet, useToast } from "../components/ui";
-import { haptic } from "../telegram";
+import {
+  type Biometrics,
+  biometricUnlock,
+  biometrics,
+  haptic,
+  openBiometricSettings,
+  requestBiometricAccess,
+} from "../telegram";
 
 // Remembered while this Mini App stays open (Telegram drops it on close).
 const UNLOCKED = "crm-unlocked";
@@ -25,6 +32,29 @@ function writeUnlocked(): void {
   }
 }
 
+// «Вход по отпечатку / Face ID» (the owner, 18.12.2026): kept on this phone.
+// Like the PIN itself, a lock screen, not the API's protection (initData is).
+const BIOMETRIC = "crm-biometric";
+
+function biometricOn(): boolean {
+  try {
+    return localStorage.getItem(BIOMETRIC) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function setBiometricOn(on: boolean): void {
+  try {
+    if (on) localStorage.setItem(BIOMETRIC, "1");
+    else localStorage.removeItem(BIOMETRIC);
+  } catch {
+    /* private mode: the PIN stays */
+  }
+}
+
+const REASON = "Вход в CRM";
+
 const KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "", "0", "⌫"];
 
 /** Round phone-style keypad with dots; no system keyboard. Calls `onComplete`
@@ -34,11 +64,14 @@ function Keypad({
   onComplete,
   busy,
   error,
+  extra,
 }: {
   length: number;
   onComplete: (pin: string) => Promise<boolean> | boolean;
   busy?: boolean;
   error?: string | null;
+  /** Put in the empty key left of «0» (the fingerprint button). */
+  extra?: ReactNode;
 }) {
   const [digits, setDigits] = useState("");
   const [shake, setShake] = useState(false);
@@ -95,7 +128,7 @@ function Keypad({
               {key === "⌫" ? <Delete size={22} /> : key}
             </button>
           ) : (
-            <span key={i} />
+            <span key={i}>{extra}</span>
           ),
         )}
       </div>
@@ -109,8 +142,32 @@ export function PinGate({ children }: { children: ReactNode }) {
   const [unlocked, setUnlocked] = useState(readUnlocked);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [bio, setBio] = useState<Biometrics | null>(null);
   const length = security.data?.pin_length ?? 0;
   const open = unlocked || (!security.isLoading && (!length || !!security.error));
+  const unlock = () => {
+    writeUnlocked();
+    setUnlocked(true);
+  };
+  const tryBiometric = async () => {
+    if (await biometricUnlock(REASON)) {
+      haptic("success");
+      unlock();
+    }
+  };
+  useEffect(() => {
+    // Fingerprint / Face ID first, as soon as the lock screen shows.
+    if (open || security.isLoading || !biometricOn()) return;
+    let alive = true;
+    biometrics().then((found) => {
+      if (!alive || !found?.available || !found.granted) return;
+      setBio(found);
+      tryBiometric();
+    });
+    return () => {
+      alive = false;
+    };
+  }, [open, security.isLoading]);
   useEffect(() => {
     // Opened without a PIN: this session stays open when a PIN is set later on.
     if (open && !unlocked) {
@@ -128,12 +185,23 @@ export function PinGate({ children }: { children: ReactNode }) {
         length={length}
         busy={busy}
         error={error}
+        extra={
+          bio ? (
+            <button
+              type="button"
+              className="pin-key erase"
+              onClick={tryBiometric}
+              aria-label={bio.kind === "face" ? "Войти по Face ID" : "Войти по отпечатку"}
+            >
+              {bio.kind === "face" ? <ScanFace size={26} /> : <Fingerprint size={26} />}
+            </button>
+          ) : null
+        }
         onComplete={async (pin) => {
           setBusy(true);
           try {
             await post("/api/security/unlock", { pin });
-            writeUnlocked();
-            setUnlocked(true);
+            unlock();
             return true;
           } catch (e) {
             setError(e instanceof ApiError && e.status === 422 ? "Неверный PIN" : errorText(e));
@@ -181,7 +249,54 @@ export function PinSettings() {
           </button>
         )}
       </div>
+      {isSet && <BiometricSwitch />}
       {setting && <NewPinSheet onClose={() => setSetting(false)} onDone={(pin) => save(pin).then(() => setSetting(false))} />}
+    </div>
+  );
+}
+
+/** «Вход по отпечатку / Face ID» under the PIN: shown only where the phone and
+ * Telegram can do it. The PIN stays the fallback. */
+function BiometricSwitch() {
+  const toast = useToast();
+  const [bio, setBio] = useState<Biometrics | null>(null);
+  const [on, setOn] = useState(biometricOn);
+  useEffect(() => {
+    biometrics().then(setBio);
+  }, []);
+  if (!bio?.available) return null;
+  const name = bio.kind === "face" ? "Face ID" : "отпечатку";
+  const toggle = async () => {
+    if (on) {
+      setBiometricOn(false);
+      setOn(false);
+      toast("Вход только по PIN");
+      return;
+    }
+    if (!(await requestBiometricAccess(REASON))) {
+      toast("Telegram не дал доступ — разрешите в его настройках", "error");
+      openBiometricSettings();
+      return;
+    }
+    setBiometricOn(true);
+    setOn(true);
+    haptic("success");
+    toast(`Вход по ${name} включён`);
+  };
+  return (
+    <div className="row" style={{ justifyContent: "space-between", gap: 12 }}>
+      <div className="small">
+        <div>Вход по {name}</div>
+        <div className="tiny faint">PIN остаётся запасным</div>
+      </div>
+      <div className="chips">
+        <button className={`chip ${on ? "active" : ""}`} onClick={() => !on && toggle()}>
+          Вкл
+        </button>
+        <button className={`chip ${on ? "" : "active"}`} onClick={() => on && toggle()}>
+          Выкл
+        </button>
+      </div>
     </div>
   );
 }
