@@ -1,0 +1,39 @@
+plugins {
+    id "com.android.application"
+}
+
+android {
+    namespace "com.buyercrm.app"
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "com.buyercrm.app"
+        minSdk 26
+        targetSdk 34
+        versionCode 1
+        versionName "1.0"
+        buildConfigField "String", "CRM_URL", "\"${project.findProperty('crmUrl')}\""
+    }
+
+    buildFeatures {
+        buildConfig true
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            // Installed by hand (not through Google Play): the debug key is enough.
+            signingConfig signingConfigs.debug
+        }
+    }
+
+    lint {
+        // A tiny shell; the release build should not wait for lint's downloads.
+        checkReleaseBuilds false
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}

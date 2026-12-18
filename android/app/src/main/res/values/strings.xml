@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">Buyer CRM</string>
+    <string name="no_network">Нет связи с CRM. Проверьте интернет.</string>
+    <string name="retry">Повторить</string>
+</resources>

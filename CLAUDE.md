@@ -39,6 +39,7 @@ B2B-клиента**. Участников только два:
 | Mini App клиента | `web/` (React + TS + Vite), `ClientApp.tsx` | только чтение: главная, заказы, отправки, баланс и история, уведомления |
 | Mini App админа + веб-панель | `web/`, `AdminApp.tsx` | та же сборка; на широком экране — боковое меню и таблица заказов |
 | Распознавание фото | `backend/crm/services/recognition.py`, `photo_recognition.py` | Gemini (REST `generateContent`) читает фото и подпись → бренд, модель, размер, ссылка; значок ✨ у поля «Бренд» в форме заказа Mini App (`POST /api/recognize`, только заполняет форму) |
+| Android-приложение админа (18.12) | `android/` (Java, WebView), вход — `services/app_login.py`, `bot/handlers/app_login.py` | та же CRM в WebView: вход через бота (`/start applogin_…` → «Разрешить вход» → токен, в базе только SHA-256 в `app_sessions`; `Authorization: app <токен>`, только админ; `/applogout`); при возврате из другого приложения фокус, текст и клавиатура восстанавливаются (`MainActivity` REMEMBER_JS/RESTORE_JS) |
 | AI-ассистент админа | — | **ещё не сделан** (фаза 9 ТЗ: intent → validator → whitelist → service) |
 
 Всё работает **одним процессом** `python -m crm.server`: API + статика Mini App (`web/dist`) + бот.
@@ -131,6 +132,8 @@ backend/
       doctor.py              read-only проверка настроек, базы, копий, ключа Gemini
       backup.py              CLI копий: без аргументов / --list / --restore FILE
   tests/                     pytest; фикстура db параметризована: memory, sqlite
+android/                     (18.12) приложение для телефона: WebView-оболочка над CRM (адрес — crmUrl в
+                             gradle.properties); сборка ./gradlew assembleRelease, APK — артефакт CI «buyer-crm-apk»
 web/
   index.html                 экран загрузки + кнопка «Обновить» через 8 с; telegram-web-app.js (defer)
   src/main.tsx               QueryClient, ErrorBoundary, HashRouter
