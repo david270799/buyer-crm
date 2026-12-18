@@ -28,6 +28,7 @@ import { NotificationsPage } from "../shared/NotificationsPage";
 import { OrderDetailsPage } from "../shared/OrderDetailsPage";
 import { ShipmentRoute, ShipmentsPage } from "../shared/ShipmentsPages";
 import { ShowcaseCartPage, ShowcaseClientMode, ShowcaseItemPage, ShowcasePage } from "../admin/Showcase";
+import { hasSettingsButton } from "../telegram";
 
 const NAV: NavItem[] = [
   { to: "/", label: "Главная", icon: Home },
@@ -144,7 +145,7 @@ function ClientOrders() {
 
 export function ClientApp() {
   return (
-    <Shell nav={NAV} title="Мои заказы" topActions={settingsGear}>
+    <Shell nav={NAV} title="Мои заказы" topActions={hasSettingsButton() ? undefined : settingsGear}>
       <ShowcaseClientMode value={true}>
       <Routes>
         <Route path="/" element={<ClientHome />} />

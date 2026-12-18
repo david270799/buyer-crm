@@ -1,8 +1,8 @@
 import { type LucideIcon, Maximize2, Minimize2 } from "lucide-react";
-import { type CSSProperties, type ReactNode, useEffect, useState } from "react";
+import { type CSSProperties, type ReactNode, useEffect, useMemo, useState } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
 
-import { backButton, canFullscreen, handleBackOverride, isFullscreen, onFullscreenChange, settingsButton, toggleFullscreen } from "../telegram";
+import { backButton, canFullscreen, handleBackOverride, hasSettingsButton, isFullscreen, onFullscreenChange, settingsButton, toggleFullscreen } from "../telegram";
 import { ErrorBoundary } from "./ErrorBoundary";
 import { BellButton } from "./events";
 
@@ -87,7 +87,10 @@ export function Shell({
 }) {
   const { pathname } = useLocation();
   const navigate = useNavigate();
-  useTelegramBack(nav);
+  // With «Настройки» in Telegram's «⋮» menu the bottom bar has no settings tab
+  // (the owner, 18.12.2026); the wide sidebar and a plain browser keep it.
+  const tabs = useMemo(() => (hasSettingsButton() ? nav.filter((item) => item.to !== "/settings") : nav), [nav]);
+  useTelegramBack(tabs);
   // «Настройки» in Telegram's «⋮» menu opens our settings page (18.12.2026).
   useEffect(() => settingsButton(() => navigate("/settings")), [navigate]);
   // Braces matter: an effect may return only a cleanup function. Telegram's
@@ -96,7 +99,7 @@ export function Shell({
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [pathname]);
-  const activeTab = nav.findIndex((item) => isActive(item, pathname));
+  const activeTab = tabs.findIndex((item) => isActive(item, pathname));
   return (
     <div className="shell">
       <aside className="sidebar">
@@ -143,11 +146,11 @@ export function Shell({
       <nav
         className="tabbar"
         aria-label="Навигация"
-        style={{ "--tab-count": nav.length, "--tab-index": Math.max(0, activeTab) } as CSSProperties}
+        style={{ "--tab-count": tabs.length, "--tab-index": Math.max(0, activeTab) } as CSSProperties}
       >
         {/* The highlight capsule slides between sections (iPhone-like). */}
         {activeTab >= 0 && <span className="tab-pill" aria-hidden="true" />}
-        {nav.map((item) => (
+        {tabs.map((item) => (
           <NavLink key={item.to} to={pathname === item.to ? item.to : item.to + (lastSearch.get(item.to) ?? "")} className={isActive(item, pathname) ? "active" : ""}>
             <item.icon size={21} strokeWidth={1.8} />
             {item.label}

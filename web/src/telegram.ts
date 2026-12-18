@@ -436,6 +436,12 @@ export function holdClosing(): () => void {
   };
 }
 
+/** True when Telegram shows our «Настройки» in its «⋮» menu (Bot API 7.0). */
+export function hasSettingsButton(): boolean {
+  const app = webApp();
+  return Boolean(app?.SettingsButton && versionAtLeast(app, "7.0"));
+}
+
 /** «Настройки» in the «⋮» menu of the Mini App (Bot API 7.0). Returns the undo. */
 export function settingsButton(onClick: () => void): () => void {
   const app = webApp();
