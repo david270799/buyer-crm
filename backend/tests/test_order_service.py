@@ -96,7 +96,7 @@ def test_buy_unknown_status_is_refused(db, services, admin):
 
 
 def test_bought_order_without_recorded_charge_is_never_charged(db, services, admin):
-    # E.g. typed in the Firebase console: status says bought, no charge recorded.
+    # E.g. a document edited by hand: status says bought, no charge recorded.
     seed_order(db, "N3", status="bought", purchase_price=100_000, client_price=120_000)
 
     with pytest.raises(ConflictError, match="не зафиксировано"):

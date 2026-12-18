@@ -1,7 +1,7 @@
 """Configuration from environment variables (a local `.env` is loaded by entrypoints).
 
-Secrets (bot token, Firebase service account, Gemini key) live only in the
-environment or in files outside git. See `.env.example`.
+Secrets (bot token, Gemini key) live only in the environment (`.env` on the
+server, outside git). See `.env.example`.
 """
 
 import logging
@@ -14,7 +14,6 @@ from crm.domain.errors import ConfigurationError
 
 # The repository's data/ folder when run from source; /data in the Docker image.
 DEFAULT_DATA_DIR = Path(__file__).resolve().parents[2] / "data"
-STORAGES = ("sqlite", "firestore")
 
 
 @dataclass(frozen=True)
@@ -22,10 +21,6 @@ class Settings:
     bot_token: str | None
     admin_ids: frozenset[int]
     allowed_chat_ids: frozenset[int]
-    firebase_project_id: str | None
-    firebase_credentials_path: str | None
-    firebase_credentials_json: str | None
-    firebase_storage_bucket: str | None
     gemini_api_key: str | None
     log_level: str
     gemini_model: str | None = None
@@ -34,8 +29,6 @@ class Settings:
     web_origins: tuple[str, ...] = ()
     init_data_max_age_hours: int = 24
     port: int = 8080
-    # Storage: "sqlite" (one file on this server, the default) or "firestore".
-    storage: str = "sqlite"
     data_dir: Path = DEFAULT_DATA_DIR
     backup_to_telegram: bool = True
     backup_keep: int = 14
@@ -89,10 +82,6 @@ def load_settings(env: Mapping[str, str] | None = None, *, require_bot: bool = T
         bot_token=_optional(env, "BOT_TOKEN"),
         admin_ids=_int_set(env, "ADMIN_TELEGRAM_IDS"),
         allowed_chat_ids=_int_set(env, "ALLOWED_CHAT_IDS"),
-        firebase_project_id=_optional(env, "FIREBASE_PROJECT_ID"),
-        firebase_credentials_path=_optional(env, "FIREBASE_CREDENTIALS"),
-        firebase_credentials_json=_optional(env, "FIREBASE_CREDENTIALS_JSON"),
-        firebase_storage_bucket=_optional(env, "FIREBASE_STORAGE_BUCKET"),
         gemini_api_key=_optional(env, "GEMINI_API_KEY"),
         gemini_model=_optional(env, "GEMINI_MODEL"),
         log_level=(_optional(env, "LOG_LEVEL") or "INFO").upper(),
@@ -104,14 +93,19 @@ def load_settings(env: Mapping[str, str] | None = None, *, require_bot: bool = T
         ),
         init_data_max_age_hours=_positive_int(env, "INIT_DATA_MAX_AGE_HOURS", 24),
         port=_positive_int(env, "PORT", 8080),
-        storage=(_optional(env, "STORAGE") or "sqlite").lower(),
         data_dir=Path(_optional(env, "DATA_DIR") or DEFAULT_DATA_DIR).expanduser(),
         backup_to_telegram=(_optional(env, "BACKUP_TO_TELEGRAM") or "1")
         not in ("0", "no", "false"),
         backup_keep=_positive_int(env, "BACKUP_KEEP", 14),
     )
-    if settings.storage not in STORAGES:
-        raise ConfigurationError("STORAGE: sqlite (по умолчанию) или firestore.")
+    # The data is one SQLite file on this server. An old .env may still say
+    # STORAGE=sqlite (fine); anything else would point at the removed Firestore.
+    storage = (_optional(env, "STORAGE") or "sqlite").lower()
+    if storage != "sqlite":
+        raise ConfigurationError(
+            "STORAGE: поддерживается только sqlite (Firestore убран 18.12.2026). "
+            "Уберите строку STORAGE из .env."
+        )
     if settings.mini_app_url and not settings.mini_app_url.startswith("https://"):
         raise ConfigurationError("MINI_APP_URL должен начинаться с https:// (требование Telegram).")
     # ADMIN_TELEGRAM_IDS may be empty on the very first start: the bot then gives

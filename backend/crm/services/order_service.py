@@ -7,7 +7,7 @@ Money rules (see docs/architecture.md, "Финансовые инвариант�
   with the same prices is a no-op, with different prices it is refused.
 * `/cancel` refunds exactly `charged_amount_krw` and sets it to 0, so a
   repeated `/cancel` refunds nothing.
-* Both run in one Firestore transaction together with the balance update,
+* Both run in one database transaction together with the balance update,
   the ledger entry (deterministic ID, written with `create`) and the audit
   entry, so a crash or a retry can never leave money half-moved.
 """

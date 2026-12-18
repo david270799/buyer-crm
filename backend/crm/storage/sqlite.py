@@ -1,7 +1,7 @@
 """Database in one SQLite file on the server (the default storage).
 
 The working set lives in memory — the InMemoryDatabase engine, which enforces
-the same transaction rules as Firestore and passes the same contract tests —
+strict transaction rules (see storage/memory.py) —
 and every commit is first written to SQLite in a single SQL transaction:
 
 * a commit that does not reach the disk is not applied at all;

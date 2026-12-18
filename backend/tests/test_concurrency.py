@@ -2,8 +2,8 @@
 
 Money invariants are asserted strictly on every backend. Liveness (every
 parallel call succeeds) is asserted on the in-memory backend only: under
-six truly simultaneous writers the Firestore emulator may still give up on
-a caller with TransactionContentionError after all retries. That caller is
+six truly simultaneous writers a backend with real concurrency may still give
+up on a caller with TransactionContentionError after all retries. That caller is
 told to repeat the command, and nothing was written for it.
 """
 

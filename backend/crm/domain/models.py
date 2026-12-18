@@ -1,7 +1,7 @@
-"""Typed views over Firestore documents.
+"""Typed views over the database documents.
 
-Parsing is lenient: documents may also be created or edited by hand in the
-Firebase console. Unknown fields are ignored here and are never deleted —
+Parsing is lenient: documents written by older versions may lack fields or
+carry unexpected ones. Unknown fields are ignored here and are never deleted —
 services only ever update the fields they own.
 """
 
@@ -101,7 +101,7 @@ class Order:
         purchase_price = to_int_amount(data.get("purchase_price"))
 
         # Only this CRM charges orders, and it always records what it charged.
-        # A missing value (e.g. a document typed in the Firebase console) means
+        # A missing value (e.g. a document from an older version) means
         # nothing was charged: money never moves on a guess.
         charged = to_int_amount(data.get("charged_amount_krw")) or 0
 
@@ -330,7 +330,7 @@ class LedgerEntry:
 
 
 def _rate_or_none(raw: Any) -> Decimal | None:
-    """A KRW-per-USD rate stored as a number (Firestore has no decimal type)."""
+    """A KRW-per-USD rate stored as a number (JSON has no decimal type)."""
     if not isinstance(raw, (int, float, str)) or isinstance(raw, bool):
         return None
     try:

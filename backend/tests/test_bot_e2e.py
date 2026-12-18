@@ -58,10 +58,6 @@ def bot_env(db, services, client_doc):
         bot_token="42:TEST",
         admin_ids=frozenset({ADMIN_TG}),
         allowed_chat_ids=frozenset(),
-        firebase_project_id=None,
-        firebase_credentials_path=None,
-        firebase_credentials_json=None,
-        firebase_storage_bucket=None,
         gemini_api_key=None,
         log_level="INFO",
     )
@@ -272,10 +268,6 @@ async def test_invalid_token_gives_clear_error_and_closes_session(services):
         bot_token="1:bad",
         admin_ids=frozenset({ADMIN_TG}),
         allowed_chat_ids=frozenset(),
-        firebase_project_id=None,
-        firebase_credentials_path=None,
-        firebase_credentials_json=None,
-        firebase_storage_bucket=None,
         gemini_api_key=None,
         log_level="INFO",
     )

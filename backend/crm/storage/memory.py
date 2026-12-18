@@ -1,14 +1,13 @@
-"""In-memory Database with Firestore-like transaction semantics.
+"""In-memory Database: the engine under SqliteDatabase, also used by tests.
 
-Used by the test-suite and for local experiments. It deliberately enforces
-the same constraints as Firestore so that code passing here also works on
-the real thing:
+Its transaction rules (modelled on Firestore, where the CRM started) are
+strict on purpose:
 
 * reads after writes inside a transaction raise ReadAfterWriteError;
 * commit is optimistic: if a document (or a queried collection) read by the
   transaction changed before commit, the function is re-run;
 * create/update preconditions are checked at commit, atomically;
-* only Firestore-storable value types are accepted.
+* only JSON-storable value types (plus datetime) are accepted.
 """
 
 import copy
@@ -48,7 +47,7 @@ def _check_storable(value: Any, path: str = "") -> None:
                 raise TypeError(f"Non-string key at {path!r}")
             _check_storable(item, f"{path}.{key}" if path else key)
         return
-    raise TypeError(f"Firestore cannot store {type(value).__name__} at {path!r}")
+    raise TypeError(f"Cannot store {type(value).__name__} at {path!r}")
 
 
 def _matches(data: Doc, flt: Filter) -> bool:
@@ -111,7 +110,7 @@ class InMemoryDatabase:
                 if all(_matches(data, flt) for flt in filters)
             ]
             if order_by is not None:
-                # Like Firestore: documents without the ordered field are excluded.
+                # Documents without the ordered field are excluded.
                 rows = [row for row in rows if order_by.field in row[1]]
                 rows.sort(key=lambda row: row[1][order_by.field], reverse=order_by.descending)
             if limit is not None:

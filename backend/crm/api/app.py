@@ -2,14 +2,14 @@
 
 Authentication: every request carries `Authorization: tma <initData>`.
 The signature is checked server-side (crm.api.telegram_auth), then the role
-comes from RoleResolver (admins from env, the client from Firestore).
+comes from RoleResolver (admins from env, the client from the database).
 
 * Client endpoints are read-only; everything that changes data requires ADMIN
   (checked here and again inside the services).
 * Responses are built only from crm.domain.views, so the client never gets
   purchase prices, profit or internal comments.
 * Handlers are plain `def`: FastAPI runs them in a thread pool, which suits
-  the synchronous Firestore client.
+  the synchronous database layer.
 """
 
 import logging
@@ -1175,7 +1175,7 @@ def create_app(services: Services, config: ApiConfig, lifespan=None) -> FastAPI:
     @app.post("/api/images")
     def upload_image(p: Admin, file: Annotated[UploadFile, File()]) -> dict[str, Any]:
         if services.images is None:
-            raise ConfigurationError("Хранилище фото не настроено (FIREBASE_STORAGE_BUCKET).")
+            raise ConfigurationError("Хранилище фото не настроено.")
         data = file.file.read(MAX_UPLOAD_BYTES + 1)
         if len(data) > MAX_UPLOAD_BYTES:
             raise ValidationError("Файл больше 20 МБ.")

@@ -31,7 +31,7 @@ class SettingsRepository:
         return GeneralSettings.from_doc(reader.get(self.collection, self.general_id))
 
     def set_rate(self, tx: Transaction, rate: Decimal, now: datetime, actor_id: str) -> None:
-        # Firestore has no decimal type; the rate is a plain number.
+        # JSON has no decimal type; the rate is a plain number.
         value: int | float = int(rate) if rate == rate.to_integral_value() else float(rate)
         tx.set(
             self.collection,

@@ -2,6 +2,7 @@
 .env
 .env.*
 !.env.example
+# old Google service-account keys, in case one is still lying around
 *serviceAccount*.json
 *service-account*.json
 *-firebase-adminsdk-*.json
@@ -26,12 +27,6 @@ dist/
 # Node / web (future Mini App & dashboard)
 node_modules/
 web/dist/
-
-# Firebase
-.firebase/
-firebase-debug.log
-firestore-debug.log
-ui-debug.log
 
 # OS / editors
 .DS_Store

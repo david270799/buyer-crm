@@ -1,4 +1,4 @@
-"""Read-only health check of configuration and existing Firestore data.
+"""Read-only health check of the configuration and the existing data.
 
     python -m crm.tools.doctor
 
@@ -54,12 +54,7 @@ def check_config(settings: Settings, report: Report) -> None:
         report.ok(f"ADMIN_TELEGRAM_IDS: {sorted(settings.admin_ids)}")
     else:
         report.fail("ADMIN_TELEGRAM_IDS не задан")
-    if settings.storage == "sqlite":
-        check_sqlite_files(settings, report)
-    elif settings.firebase_storage_bucket:
-        report.ok(f"FIREBASE_STORAGE_BUCKET: {settings.firebase_storage_bucket}")
-    else:
-        report.warn("FIREBASE_STORAGE_BUCKET не задан — фото заказов не сохраняются")
+    check_sqlite_files(settings, report)
     if not settings.gemini_api_key:
         report.warn("GEMINI_API_KEY не задан — заказы по фото без распознавания модели")
     if settings.allowed_chat_ids:
@@ -261,7 +256,7 @@ def main() -> None:
         settings = load_settings(require_bot=False)
         from crm.runtime import open_read_only
 
-        missing = settings.storage == "sqlite" and not settings.database_path.is_file()
+        missing = not settings.database_path.is_file()
         db = None if missing else open_read_only(settings)
         report = run(db, settings, live=True)
     except ConfigurationError as exc:

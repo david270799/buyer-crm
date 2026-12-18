@@ -8,8 +8,9 @@ from crm.domain.errors import PermissionDeniedError, ValidationError
 from crm.repositories import AuditRepository
 from crm.storage import Database, Transaction
 
-# One Firestore transaction may contain at most 500 writes; each order in a
-# bulk operation costs two (the order and its audit entry).
+# One transaction is kept to at most 500 writes (a limit from the Firestore
+# days, still a sane bound); each order in a bulk operation costs two (the
+# order and its audit entry).
 MAX_BULK_ORDERS = 100
 
 

@@ -1,6 +1,6 @@
 """Demo data for `python -m crm.bot --demo` and `python -m crm.server --demo`.
 
-Everything lives in memory: Firebase is not touched and every restart starts
+Everything lives in memory: the real database is not touched and every restart starts
 over. The history is produced by the real services (deposit, /buy, statuses,
 shipments with shipping charges, a cancellation), so the demo also exercises
 the actual business rules. Dates are spread over the last three weeks.

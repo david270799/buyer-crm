@@ -1,10 +1,8 @@
-"""File storage for images (never inside Firestore documents)."""
+"""File storage for images (files on disk, never inside database documents)."""
 
 import threading
-import uuid
 from pathlib import Path
 from typing import Protocol
-from urllib.parse import quote, unquote, urlparse
 
 
 class BlobStorage(Protocol):
@@ -20,54 +18,6 @@ class BlobStorage(Protocol):
         """Remove the file behind a URL returned by `put`. False if the URL is not ours
         or the file is already gone; never raises for a missing file."""
         ...
-
-
-class FirebaseBlobStorage:
-    """Firebase Storage with download-token URLs.
-
-    Token URLs work with deny-all Storage rules and are unguessable, so
-    images are readable only by whoever received the URL from our API.
-    """
-
-    def __init__(self, bucket):
-        self._bucket = bucket
-
-    def put(self, path: str, data: bytes, content_type: str) -> str:
-        token = str(uuid.uuid4())
-        blob = self._bucket.blob(path)
-        blob.metadata = {"firebaseStorageDownloadTokens": token}
-        blob.cache_control = "public, max-age=31536000, immutable"
-        blob.upload_from_string(data, content_type=content_type)
-        return (
-            f"https://firebasestorage.googleapis.com/v0/b/{self._bucket.name}/o/"
-            f"{quote(path, safe='')}?alt=media&token={token}"
-        )
-
-    def _blob(self, url: str):
-        parsed = urlparse(url)
-        prefix = f"/v0/b/{self._bucket.name}/o/"
-        if parsed.netloc != "firebasestorage.googleapis.com" or not parsed.path.startswith(prefix):
-            return None
-        return self._bucket.blob(unquote(parsed.path[len(prefix) :]))
-
-    def read_url(self, url: str) -> bytes | None:
-        blob = self._blob(url)
-        if blob is None:
-            return None
-        try:
-            return blob.download_as_bytes()
-        except Exception:  # noqa: BLE001 - gone or no access
-            return None
-
-    def delete_url(self, url: str) -> bool:
-        blob = self._blob(url)
-        if blob is None:
-            return False
-        try:
-            blob.delete()
-        except Exception:  # noqa: BLE001 - already gone or no access: nothing to undo
-            return False
-        return True
 
 
 class LocalBlobStorage:

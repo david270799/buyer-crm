@@ -1,7 +1,7 @@
 """One process for everything: HTTP API + Mini App static files + Telegram bot.
 
-    python -m crm.server          # real Firebase from .env
-    python -m crm.server --demo   # sample data in memory, Firebase not used;
+    python -m crm.server          # the real database (DATA_DIR) from .env
+    python -m crm.server --demo   # sample data in memory, nothing saved;
                                   # open http://localhost:8080 and pick a role
 
 Environment (besides .env.example): PORT (default 8080), HOST (0.0.0.0),
@@ -53,18 +53,15 @@ def build_app(settings: Settings, demo: bool):
         media_dir = Path(tempfile.mkdtemp(prefix="crm-demo-media-"))
         blobs = LocalBlobStorage(media_dir)
         db = create_demo_database(client_id, blob_storage=blobs)
-        logger.warning("ДЕМО-РЕЖИМ: данные в памяти, Firebase не используется.")
+        logger.warning("ДЕМО-РЕЖИМ: данные в памяти, ничего не сохраняется на диск.")
     else:
         from crm.runtime import create_blob_storage, create_database
-        from crm.runtime import media_dir as served_media
 
         admin_ids = settings.admin_ids
         client_id = None
         db = create_database(settings)
         blobs = create_blob_storage(settings)
-        media_dir = served_media(settings)
-        if blobs is None:
-            logger.warning("FIREBASE_STORAGE_BUCKET не задан — загрузка фото отключена.")
+        media_dir = settings.media_dir
 
     from crm.services.recognition import create_recognizer
 

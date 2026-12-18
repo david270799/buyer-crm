@@ -16,8 +16,6 @@ services:
       DATA_DIR: /data  # the volume below, whatever .env says
     volumes:
       - crm_data:/data
-      # Only with STORAGE=firestore: the Firebase service account key.
-      # - ./secrets/service-account.json:/secrets/service-account.json:ro
     restart: unless-stopped
 
   caddy:

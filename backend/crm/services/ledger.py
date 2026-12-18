@@ -49,7 +49,7 @@ class BalanceLedger:
     """The only code path that changes `client_info/main_client.balance`.
 
     Every change writes the new balance and an append-only `transactions`
-    entry in the same Firestore transaction, so the balance can always be
+    entry in the same database transaction, so the balance can always be
     reconstructed from history. Callers must `load_client` during the read
     phase of their transaction and `apply` during the write phase.
     """

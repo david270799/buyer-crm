@@ -139,10 +139,6 @@ def _settings() -> Settings:
         bot_token="42:TEST",
         admin_ids=frozenset({ADMIN_TG}),
         allowed_chat_ids=frozenset(),
-        firebase_project_id=None,
-        firebase_credentials_path=None,
-        firebase_credentials_json=None,
-        firebase_storage_bucket=None,
         gemini_api_key=None,
         log_level="INFO",
     )

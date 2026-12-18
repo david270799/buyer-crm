@@ -1,7 +1,7 @@
-"""Contract tests: the in-memory fake must behave like Firestore.
+"""Contract tests: the in-memory engine and SQLite behave the same way.
 
-They run on both backends, so any divergence between the fake and the real
-emulator shows up here instead of in production.
+They run on both backends, so any divergence between the engine and the
+file database shows up here instead of in production.
 """
 
 from datetime import datetime, timezone
@@ -91,7 +91,7 @@ def test_query_filters_order_and_limit(db):
         "a",
         "c",
     ]
-    # Documents without the ordered field are excluded, as in Firestore.
+    # Documents without the ordered field are excluded.
     assert [i for i, _ in db.query("c", order_by=OrderBy("t"))] == ["a"]
     assert sorted(db.list_ids("c")) == ["a", "b", "c"]
 
@@ -102,7 +102,7 @@ def test_datetimes_round_trip(db):
     assert db.get("c", "a")["t"] == moment
 
 
-def test_memory_rejects_types_firestore_cannot_store():
+def test_memory_rejects_types_it_cannot_store():
     from decimal import Decimal
 
     db = InMemoryDatabase()
@@ -127,35 +127,6 @@ def test_memory_transaction_retries_when_reads_go_stale():
 
     assert attempts == [1, 10]
     assert db.get("c", "doc")["value"] == 11
-
-
-def test_firestore_scan_cache_is_dropped_by_our_writes_and_expires():
-    import os
-    import time
-    import uuid
-
-    if not os.environ.get("FIRESTORE_EMULATOR_HOST"):
-        pytest.skip("FIRESTORE_EMULATOR_HOST is not set")
-    from google.cloud.firestore_v1 import Client
-
-    from crm.storage.firestore import FirestoreDatabase
-
-    client = Client(project=f"demo-cache-{uuid.uuid4().hex[:10]}")
-    db = FirestoreDatabase(client, scan_cache_seconds=0.5, cached_collections=("orders",))
-    db.run_transaction(lambda tx: tx.set("orders", "N1", {"v": 1}))
-    assert [i for i, _ in db.scan("orders")] == ["N1"]
-
-    client.collection("orders").document("N2").set({"v": 2})  # written outside the CRM
-    assert [i for i, _ in db.scan("orders")] == ["N1"]  # served from cache
-
-    db.run_transaction(lambda tx: tx.update("orders", "N1", {"v": 10}))  # our write
-    rows = dict(db.scan("orders"))
-    assert rows["N1"] == {"v": 10} and "N2" in rows
-
-    client.collection("orders").document("N3").set({"v": 3})
-    time.sleep(0.6)
-    assert sorted(dict(db.scan("orders"))) == ["N1", "N2", "N3"]  # expired, re-read
-    assert [i for i, _ in db.scan("shipments")] == []  # uncached collections read directly
 
 
 def test_after_commit_runs_once_and_only_on_success(db):

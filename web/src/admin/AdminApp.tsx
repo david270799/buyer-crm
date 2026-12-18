@@ -499,7 +499,7 @@ function SettingsPage({ onLeaveDemo }: { onLeaveDemo?: () => void }) {
           <div className="small muted">
             {settings.data?.uploads_enabled
               ? "Загрузка фото включена: изображения сжимаются в WebP и хранятся отдельно от базы."
-              : "Хранилище фото не настроено (FIREBASE_STORAGE_BUCKET)."}
+              : "Хранилище фото не настроено."}
           </div>
         </div>
         {onLeaveDemo && (

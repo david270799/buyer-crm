@@ -1,7 +1,7 @@
 """Run the bot with long polling (from the backend/ directory).
 
-python -m crm.bot           # real Firebase from .env
-python -m crm.bot --demo    # sample data in memory, Firebase not used
+python -m crm.bot           # the real database (DATA_DIR) from .env
+python -m crm.bot --demo    # sample data in memory, nothing saved
 """
 
 import asyncio
@@ -39,7 +39,7 @@ async def _main(demo: bool) -> None:
 
         db = create_demo_database(_demo_client_id())
         logging.warning(
-            "ДЕМО-РЕЖИМ: данные в памяти, Firebase не используется, "
+            "ДЕМО-РЕЖИМ: данные в памяти, ничего не сохраняется, "
             "после перезапуска всё начнётся заново."
         )
         blobs = None

@@ -124,7 +124,7 @@ class TelegramNotifier:
         for _ in range(_MAX_ROUNDS):
             try:
                 batch = await asyncio.to_thread(self._service.due)
-            except Exception:  # noqa: BLE001 - Firestore hiccup: try again later
+            except Exception:  # noqa: BLE001 - storage hiccup: try again later
                 logger.warning("Could not read pending notifications", exc_info=True)
                 return handled
             retry_later = False

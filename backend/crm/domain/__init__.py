@@ -1,1 +1,1 @@
-"""Pure domain code: no Firestore, no Telegram."""
+"""Pure domain code: no database, no Telegram."""

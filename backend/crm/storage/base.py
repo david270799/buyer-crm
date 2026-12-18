@@ -1,7 +1,7 @@
 """Storage port used by repositories and services.
 
-Services never import Firestore directly. They receive a `Database` and run
-multi-document logic inside `run_transaction`, which gives Firestore's
+Services never touch SQLite directly. They receive a `Database` and run
+multi-document logic inside `run_transaction`, which gives the same
 guarantees: all reads first, then writes; the whole function is re-run on
 contention; commit is all-or-nothing.
 """
@@ -72,7 +72,7 @@ class Transaction(Reader, Protocol):
     def update(self, collection: str, doc_id: str, data: Doc) -> None: ...
 
     def delete(self, collection: str, doc_id: str) -> None:
-        """Remove a document; deleting a missing document is a no-op (as in Firestore)."""
+        """Remove a document; deleting a missing document is a no-op."""
         ...
 
     def after_commit(self, callback: Callable[[], None]) -> None:

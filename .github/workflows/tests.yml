@@ -17,20 +17,9 @@ jobs:
           cache: pip
           cache-dependency-path: backend/requirements-dev.txt
 
-      # The Firestore emulator needs Java and the Firebase CLI.
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: "21"
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-
       - name: Install dependencies
         run: |
           pip install -r backend/requirements-dev.txt
-          npm install -g firebase-tools@13
 
       - name: Lint
         working-directory: backend
@@ -38,10 +27,10 @@ jobs:
           ruff check crm tests
           ruff format --check crm tests
 
-      # `emulators:exec` sets FIRESTORE_EMULATOR_HOST, so every storage-backed
-      # test runs twice: on the in-memory fake and on the real emulator.
-      - name: Tests (in-memory + Firestore emulator)
-        run: firebase emulators:exec --only firestore --project demo-buyer-crm "cd backend && python -m pytest -q"
+      # Every storage-backed test runs twice: in memory and on a SQLite file.
+      - name: Tests
+        working-directory: backend
+        run: python -m pytest -q
 
   web:
     runs-on: ubuntu-latest

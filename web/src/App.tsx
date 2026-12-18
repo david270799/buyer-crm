@@ -63,7 +63,7 @@ function DemoLogin({ onPick }: { onPick: (role: "admin" | "client") => void }) {
       <div className="card login-card stack">
         <h1>Buyer CRM</h1>
         <div className="muted small">
-          Демо-режим: данные в памяти сервера, Firebase не используется. Выберите, чей интерфейс открыть.
+          Демо-режим: данные в памяти сервера, ничего не сохраняется. Выберите, чей интерфейс открыть.
         </div>
         <button className="btn primary block" onClick={() => onPick("admin")}>
           <LogIn size={16} /> Администратор

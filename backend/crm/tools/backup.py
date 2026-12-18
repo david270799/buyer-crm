@@ -25,9 +25,6 @@ def main(argv: list[str] | None = None) -> int:
     except ConfigurationError as exc:
         print(f"❌ {exc.user_message}", file=sys.stderr)
         return 2
-    if settings.storage != "sqlite":
-        print("Резервные копии этой командой — только для STORAGE=sqlite.", file=sys.stderr)
-        return 2
     now = datetime.now(UTC)
     try:
         if args[:1] == ["--list"]:

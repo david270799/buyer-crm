@@ -10,8 +10,7 @@ _EPOCH = datetime.min.replace(tzinfo=UTC)  # comparable with the stored (aware) 
 class EventRepository:
     """`events`: append-only feed for order history and notifications.
 
-    Queries use only single-field indexes (created_at, order_ids), so no
-    composite index has to be deployed to Firestore.
+    Queries filter by single fields only (created_at, order_ids).
     """
 
     collection = "events"
