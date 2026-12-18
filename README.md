@@ -14,19 +14,19 @@ CRM байера, который выкупает товары в Южной К�
 | Перезаказ, история заказа, колокольчик уведомлений (важные / все) | ✅ |
 | Уведомления в личку Telegram (выкл / только мне / клиенту; важные / все) | ✅ |
 | Фото: квадрат 1:1 на белом фоне, WebP до ~500 КБ + миниатюра, на диске сервера | ✅ |
-| База SQLite на сервере, ночные копии в Telegram (Firebase — по желанию) | ✅ |
+| База SQLite на своём сервере, ночные копии в Telegram | ✅ |
 | Заказы по фото: сообщение с фото → Gemini (бренд, модель, размер, ссылка) → новый заказ | ✅ |
 | AI-ассистент | позже |
 
-Деньги: `/buy` списывает один раз, `/cancel` возвращает один раз (после отправки — не отменяется),
+Деньги: `/buy` списывает один раз, `/cancel` возвращает один раз (в любом статусе; доставка не возвращается),
 перезаказ и изменение стоимости доставки двигают только разницу, каждое изменение баланса записано в историю.
 Подробности — [docs/architecture.md](docs/architecture.md), запуск в работу — [docs/deploy.md](docs/deploy.md).
 Для разработки с Claude Code: [CLAUDE.md](CLAUDE.md) (контекст и решения) и [HANDOFF.md](HANDOFF.md) (состояние и следующие задачи).
 
 ```
-backend/          Python 3.11+: aiogram 3, FastAPI, SQLite (Firebase — по желанию)
+backend/          Python 3.11+: aiogram 3, FastAPI, SQLite
   crm/domain/       статусы, ID, деньги, модели, правила видимости полей для клиента
-  crm/storage/      порт Database (SQLite, in-memory, Firestore), хранилище файлов
+  crm/storage/      порт Database (SQLite, in-memory), хранилище файлов
   crm/services/     вся бизнес-логика — общая для бота, Mini App и будущего AI
   crm/api/          HTTP API для Mini App (проверка Telegram initData)
   crm/bot/          Telegram-бот (тонкие хендлеры)
@@ -61,10 +61,12 @@ python -m crm.server --demo
 
 Пошаговая инструкция со скриншотами — [docs/guide.pdf](docs/guide.pdf).
 
-1. Сервер с доменом и HTTPS (VPS + `docker compose`).
+1. Сервер с HTTPS и `docker compose`. Сейчас CRM работает на домашнем мини-ПК (LXD-контейнер
+   `davron`, HTTPS через nginx на хосте) — см. [docs/home-server.md](docs/home-server.md);
+   на чистом VPS — [docs/deploy.md](docs/deploy.md).
 2. На сервере `bash deploy/setup.sh` — ставит Docker, спрашивает ключи в `.env` и запускает всё
    (вручную: `.env` из `.env.example` — `BOT_TOKEN`, `ADMIN_TELEGRAM_IDS`, `DOMAIN`, `MINI_APP_URL`, `GEMINI_API_KEY`).
-   База, фото и копии хранятся на сервере (SQLite, папка `data/`), Firebase не нужен.
+   База, фото и копии хранятся на сервере (SQLite, папка `data/`).
 3. Бот сам добавит кнопку **«CRM»**, которая открывает Mini App (когда задан домен).
 4. `docker compose exec crm python -m crm.tools.doctor` — проверка настроек, базы и копий.
 5. Добавьте бота в группу с клиентом и ответьте `/setclient` на любое сообщение клиента. Затем напишите боту в личку `/setgroup ID_группы` — бот запомнит её как рабочую.
@@ -137,23 +139,19 @@ Mini App и клиентские команды доступны только а
 ## Тесты
 
 ```bash
-cd backend && python -m pytest -q            # быстрые тесты (in-memory)
+cd backend && python -m pytest -q            # все тесты бэкенда
 cd web && npm run typecheck && npm test       # фронтенд
-# полный прогон на настоящем Firestore Emulator (Java 21 + firebase-tools):
-firebase emulators:exec --only firestore --project demo-buyer-crm "cd backend && python -m pytest -q"
 ```
 
-Каждый тест с хранилищем выполняется на in-memory фейке, на SQLite-файле и на эмуляторе Firestore,
+Каждый тест с хранилищем выполняется на in-memory движке и на SQLite-файле,
 включая параллельные `/buy`, `/cancel` и создание заказов. CI на каждый push: lint, тесты,
 сборка Mini App, сборка Docker-образа и smoke-тест.
 
 ## Безопасность
 
-* Ключи — только в `.env` / `secrets/` на сервере; `.gitignore` и `.dockerignore` их не пропускают.
+* Ключи — только в `.env` на сервере; `.gitignore` и `.dockerignore` его не пропускают.
 * Mini App: сервер проверяет подпись Telegram `initData` (HMAC по токену бота) и срок её действия;
   `initDataUnsafe` для авторизации не используется. Админ — из `ADMIN_TELEGRAM_IDS`,
   клиент — `client_info/main_client.telegram_id`. Клиентские эндпоинты только читают.
 * Роль проверяется дважды: на входе (бот / API) и внутри сервиса.
 * База и фото — на сервере; копия базы каждую ночь приходит админам в личку (только им).
-* При `STORAGE=firestore`: `firestore.rules` и `storage.rules` запрещают прямой доступ из браузера
-  (`firebase deploy --only firestore:rules,storage`).

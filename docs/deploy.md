@@ -3,9 +3,13 @@
 Всё работает одним сервисом на вашем сервере: API, Mini App (клиент и админ), Telegram-бот и база.
 Telegram открывает Mini App только по **HTTPS**, поэтому нужен сервер с доменом.
 
+> Сейчас CRM работает на **домашнем мини-ПК** (LXD-контейнер `davron`, HTTPS — nginx на хосте,
+> адрес `buyercrm.duckdns.org`): как это устроено — [home-server.md](home-server.md). Этот файл —
+> установка на чистый сервер (VPS) с нуля, копии и восстановление.
+
 ## Где хранятся данные
 
-По умолчанию (`STORAGE=sqlite`) всё лежит на сервере, в одной папке данных (`DATA_DIR`,
+Всё лежит на сервере, в одной папке данных (`DATA_DIR`,
 в Docker — том `crm_data`, внутри контейнера `/data`):
 
 | Что | Где |
@@ -100,16 +104,6 @@ docker compose start crm
 То же самое работает напрямую: `cd backend && python -m crm.server` — база и фото появятся в папке
 `data/` в корне проекта (или в `DATA_DIR`). Нужен только один запущенный процесс CRM на одну базу:
 второй откажется стартовать, пока первый работает.
-
-## Firebase вместо SQLite (необязательно)
-
-`STORAGE=firestore` хранит данные в Firestore, а фото в Firebase Storage — тогда нужны
-`FIREBASE_PROJECT_ID`, `FIREBASE_STORAGE_BUCKET` и ключ сервисного аккаунта (`FIREBASE_CREDENTIALS`,
-в docker-compose раскомментируйте строку с `secrets/service-account.json`). Резервные копии
-тогда делает Google. Этот вариант также позволяет запуск в Google Cloud Run
-(`--min-instances 1 --max-instances 1 --no-cpu-throttling`), где нет постоянного диска.
-Правила `firestore.rules` и `storage.rules` запрещают прямой доступ из браузера:
-`firebase deploy --only firestore:rules,storage`.
 
 ## Ключи и безопасность
 

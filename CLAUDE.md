@@ -24,7 +24,7 @@ B2B-клиента**. Участников только два:
 
 * Пишет по-русски (иногда транслитом или голосом через распознавание), присылает скриншоты.
   **Отвечать по-русски, просто и по шагам** — он не программист (ставит сервер впервые).
-* **Никогда не просить вставить в чат** токен бота, ключ Gemini, ключ Firebase, пароли.
+* **Никогда не просить вставить в чат** токен бота, ключ Gemini, пароли.
   Ключи вводятся только на сервере: `deploy/setup.sh` спрашивает их со скрытым вводом, или `nano .env`.
 * Пишущие изменения — коммитить и пушить после каждого законченного куска (сессии обрываются по лимиту).
 * Решения, которые меняют деньги, баланс, прибыль, безопасность или могут потерять данные, — сначала
@@ -48,15 +48,15 @@ B2B-клиента**. Участников только два:
 ## 3. Стек
 
 * **Backend:** Python 3.11+ (в Docker 3.12), aiogram 3, FastAPI + uvicorn, Pillow (фото), httpx (Gemini),
-  python-dotenv, tzdata; `firebase-admin` — только для необязательного режима Firestore;
+  python-dotenv, tzdata;
   `curl_cffi` (20.10) — повтор запроса к магазину «как Safari», когда защита (SSG/Akamai) отвечает 403.
-* **Хранилище:** SQLite (по умолчанию) через собственный document-store поверх in-memory движка;
-  Firestore — опционально (`STORAGE=firestore`).
+* **Хранилище:** SQLite на сервере через собственный document-store поверх in-memory движка;
+  фото — файлы в `DATA_DIR/media`.
 * **Frontend:** React 18, TypeScript 5.6, Vite 5, TanStack Query 5, react-router-dom 6 (`HashRouter`),
   lucide-react. Без UI-библиотек, свой CSS (`web/src/styles/app.css`, CSS-переменные, светлая/тёмная тема).
 * **Инфраструктура:** Docker (multi-stage: node → python), docker compose + Caddy (автоматический HTTPS),
   GitHub Actions CI.
-* **Тесты:** pytest (+ Firestore Emulator в CI), vitest; линтер/формат — ruff.
+* **Тесты:** pytest (каждый тест с хранилищем — на памяти и на SQLite), vitest; линтер/формат — ruff.
 
 ## 4. Структура репозитория
 
@@ -70,12 +70,11 @@ docker-compose.yml           crm + caddy; том crm_data (/data); DATA_DIR за
 deploy/setup.sh              установка на Ubuntu одной командой (swap, Docker, .env, запуск, проверка)
 deploy/install-updater.sh    (21.10) кнопка «Обновить CRM» в Mini App: systemd-путь ждёт DATA_DIR/update/request.json,
                              deploy/updater.sh делает git pull && docker compose up -d --build и пишет status.json
-firestore.rules, storage.rules, firebase.json, firestore.indexes.json   только для STORAGE=firestore (deny-all)
-.github/workflows/tests.yml  CI: backend (ruff, pytest на memory/sqlite/emulator), web, образ + smoke-тесты
+.github/workflows/tests.yml  CI: backend (ruff, pytest на memory/sqlite), web, образ + smoke-тесты
 docs/
   architecture.md            слои, модель данных (все поля), инварианты денег, уведомления, фото
-  deploy.md                  сервер, копии и восстановление, Firestore-вариант
-  home-server.md             (22.10) перенос на домашний мини-ПК: Ubuntu Server, данные с VPS, Cloudflare Tunnel
+  deploy.md                  установка на чистый сервер (VPS), копии и восстановление
+  home-server.md             (22.10) домашний мини-ПК — где CRM работает сейчас: LXD, nginx + DuckDNS, перенос с VPS
   guide.pdf                  пошаговая инструкция для владельца (13 стр., со скриншотами)
   guide/                     исходник guide.pdf (guide.html, img/, render.mjs)
   design/                    palettes.css (ранние цветовые схемы), skins/*.css — наброски тем (10.10)
@@ -85,10 +84,9 @@ backend/
   crm/
     config.py                Settings из окружения (load_settings)
     server.py                точка входа: API + статика + бот в одном процессе; --demo
-    runtime.py               выбор хранилища и хранилища файлов по STORAGE
+    runtime.py               открывает базу SQLite и папку фото (DATA_DIR)
     demo.py                  демо-данные (N1–N10, отправки, платежи)
     backup.py                копии SQLite (gzip, 14 последних), восстановление с проверкой
-    firebase.py              инициализация firebase-admin (только Firestore-режим)
     domain/                  чистая логика без Telegram и БД
       enums.py               статусы заказа, роли, источники, типы ledger
       ids.py                 номера заказов N1…, разбор ввода (5, n5, N05, #5), ID отправок SHP-YYYY-NNN
@@ -99,10 +97,9 @@ backend/
       notifications.py       настройки уведомлений в личку
     storage/                 порт Database/Transaction + реализации
       base.py                интерфейс, Transaction.after_commit
-      memory.py              InMemoryDatabase — семантика транзакций как у Firestore
+      memory.py              InMemoryDatabase — строгие правила транзакций (движок под SQLite, тесты)
       sqlite.py              SqliteDatabase (по умолчанию): память + запись каждого коммита в SQLite
-      firestore.py           FirestoreDatabase (опционально)
-      blobs.py               хранилище файлов: LocalBlobStorage (диск) / Firebase Storage
+      blobs.py               хранилище файлов: LocalBlobStorage (диск), MemoryBlobStorage (тесты)
     repositories/            имена коллекций, документ ↔ модель (orders, shipments, ledger, clients,
                              counters, events, intake, settings, audit)
     services/                ВСЯ бизнес-логика; общая для бота, API и будущего AI
@@ -133,7 +130,7 @@ backend/
     tools/
       doctor.py              read-only проверка настроек, базы, копий, ключа Gemini
       backup.py              CLI копий: без аргументов / --list / --restore FILE
-  tests/                     pytest; фикстура db параметризована: memory, sqlite, emulator
+  tests/                     pytest; фикстура db параметризована: memory, sqlite
 web/
   index.html                 экран загрузки + кнопка «Обновить» через 8 с; telegram-web-app.js (defer)
   src/main.tsx               QueryClient, ErrorBoundary, HashRouter
@@ -149,17 +146,16 @@ web/
 
 ## 5. База данных
 
-Исторически ТЗ было под **Firebase Firestore + Firebase Storage**. 28.09.2026 владелец решил перейти
-на **SQL на своём сервере** — сейчас по умолчанию **SQLite** (`STORAGE=sqlite`), Firebase не нужен
-(ни ключ сервисного аккаунта, ни Storage). Режим Firestore остался рабочим и покрыт тестами, но не
-используется. Старых данных из прежнего Firestore в новой базе нет — начали с чистой базы (номера с N1).
+Все данные — на своём сервере: база **SQLite** и фото в папке `DATA_DIR`. Исторически ТЗ было под
+Firebase (Firestore + Storage); 28.09.2026 владелец перешёл на SQL на своём сервере, старых данных из
+Firestore в базе нет (начали с N1), а 18.12.2026 код режима Firestore удалён совсем.
 
 ### Как устроено хранение (SQLite)
 
-* Модель данных **документная, как в Firestore**: коллекции → документы (JSON). Код пишет через
+* Модель данных **документная** (наследие Firestore): коллекции → документы (JSON). Код пишет через
   порт `Database`/`Transaction` (`crm/storage/base.py`), поэтому бизнес-логика не знает, где лежат данные.
 * `SqliteDatabase` держит все данные в памяти (движок `InMemoryDatabase`: чтения до записей,
-  оптимистичные повторы, атомарные `create`/`update` — те же правила, что у Firestore) и **каждый
+  оптимистичные повторы, атомарные `create`/`update`) и **каждый
   коммит сначала пишет в SQLite** одной SQL-транзакцией (WAL, `synchronous=FULL`, `BEGIN IMMEDIATE`).
   Если запись на диск не удалась — изменение не применяется. При старте всё читается из файла.
 * Транзакции выполняются по одной (`_tx_lock`) — один процесс, конфликтов нет.
@@ -170,12 +166,12 @@ web/
 * Файлы: `DATA_DIR/crm.sqlite3`, фото `DATA_DIR/media/` (WebP; отдаются по `/media/...`),
   копии `DATA_DIR/backups/crm-YYYYMMDD-HHMMSS.sqlite3.gz`. В Docker `DATA_DIR=/data` = том `crm_data`.
 
-### Коллекции (одинаковы для SQLite и Firestore; все поля — в docs/architecture.md)
+### Коллекции (все поля — в docs/architecture.md)
 
 | Коллекция / документ | Смысл |
 |---|---|
 | `client_info/main_client` | клиент: `telegram_id`, `name`, `balance` (KRW), `balance_updated_at`. Создаётся `/setclient` с балансом 0. `second_telegram_id`, `second_name` (20.10, `/setclient2`): второй человек того же клиента — роль CLIENT, те же заказы/баланс/витрина, уведомления обоим (`ClientInfo.telegram_ids`) |
-| `orders/N{n}` | заказ: статус, бренд/модель/размер (`size` и корейский `size_kr`, 16.10), цены (`purchase_price`, `client_price`, `profit`), `charged_amount_krw`, `refunded_amount_krw`, `shipment_id`, фото, `source_url` и `shop` (магазин, 16.10; только админ), `arrival_photo_url` (фото со склада, видит и клиент, 17.10) и `arrival_photos[]` (20.10: ещё фото той же серии — присланные в течение 30 с, без проверки Gemini), `arrival_check`/`review_ko` (16.10, «Пришло на склад», `services/arrival.py`; только админ), `category` (16.10: `shoes`/`clothes`/`watch`/`bag`/`accessory`/`other`, `domain/categories.py`; Gemini ставит по фото), `client_comment` / `internal_comment`, `attention_required`, `purchases[]` (история закупок, только админ), `recognition` (что прочитал Gemini, только админ), временные метки и `created_by`/`updated_by` |
+| `orders/N{n}` | заказ: статус, бренд/модель/размер (`size` и корейский `size_kr`, 16.10), цены (`purchase_price`, `client_price`, `profit`), `charged_amount_krw`, `refunded_amount_krw`, `shipment_id`, фото, `source_url` и `shop` (магазин, 16.10; только админ), `arrival_photo_url` (фото со склада, видит и клиент, 17.10) и `arrival_photos[]` (20.10: ещё фото той же серии — присланные в течение 10 с или до кнопки «✅ Закончил — следующий заказ», без проверки Gemini; в Mini App удаляются «×» и добавляются «+», 06.12), `arrival_check`/`review_ko` (16.10, «Пришло на склад», `services/arrival.py`; только админ), `category` (16.10: `shoes`/`clothes`/`watch`/`bag`/`accessory`/`other`, `domain/categories.py`; Gemini ставит по фото), `client_comment` / `internal_comment`, `attention_required`, `purchases[]` (история закупок, только админ), `recognition` (что прочитал Gemini, только админ), временные метки и `created_by`/`updated_by` |
 | `shipments/SHP-YYYY-NNN` | физическая отправка: `shipment_number` («Отправка #18»), трек, коробка, вес, `shipping_cost_krw`, `shipping_charged_krw`, фото, `order_ids[]`, `split_from` (если отделена «Разделить»; деньги при разделении не двигаются); часы (12.10): `watch_count`, `watch_price_usd` ($15 с 28.11.2026, было $10; оплаченные отправки сохраняют свою цену), `watch_krw_per_usd` (курс фиксируется при первом списании), `watch_charged_krw`, `watch_charge_seq` |
 | `transactions/{id}` | ledger баланса, только добавление: `type` (`order_charge`, `order_refund`, `order_rebuy`, `order_discount`, `deposit`, `adjustment`, `shipping_charge`, `watch_charge` — доставка часов, ID `watch_charge_{отправка}_{n}`, на 1 мкс позже строки доставки), `amount_krw` со знаком, `balance_before/after`, связи. ID детерминированные → идемпотентность |
 | `profit_entries/{id}` | доп. прибыль админа (`/profit`, «Моя прибыль» в «Финансах»): `amount_krw`, `comment`; только админ, баланс клиента не меняет, входит в прибыль сводки |
@@ -300,7 +296,7 @@ web/
 
 | Решение | Почему |
 |---|---|
-| **SQLite на своём сервере вместо Firebase** (по умолчанию) | сервер всё равно нужен (бот и API работают постоянно); у владельца VPS с диском 30–40 ГБ; нет лимитов и счетов Firebase; один файл — простые копии. In-memory движок сохранил семантику транзакций Firestore, поэтому бизнес-логику не переписывали; Firestore остался как опция |
+| **SQLite на своём сервере вместо Firebase** (28.09; режим Firestore удалён 18.12) | сервер всё равно нужен (бот и API работают постоянно); нет лимитов и счетов Firebase; один файл — простые копии. In-memory движок сохранил правила транзакций Firestore, поэтому бизнес-логику не переписывали |
 | Данные в памяти + запись каждого коммита в SQLite | данных мало (сотни заказов, владелец: «до 1000 не доходит») — всё помещается в память, чтение мгновенное, а надёжность даёт синхронная запись на диск до применения |
 | Номера заказов **N1, N2…** с заглавной N, с единицы | просьба владельца; в старом Firestore были `n1…n125`, но база новая. Ввод принимает `5`, `n5`, `N05`, `#5` |
 | Один процесс API + бот | long polling и SQLite допускают только одного получателя / писателя |
@@ -323,7 +319,7 @@ web/
 | Дизайн (10.10, выбор идёт): владельцу нравится **«Минимал»** (белый/чёрный, крупные заголовки заглавными, рамки, почти без скруглений) и **парящее нижнее меню** («таблетка» над экраном) из варианта «Неон». Наброски стилей — `docs/design/skins/*.css` (round2 — варианты на основе «Минимала»). В приложении (10.10): парящее меню с переезжающей капсулой для всех; «Оформление» в «Настройках» у админа и клиента — `lib/skin.ts` (`data-skin` = `minimal`/`sport`, режим светлая/тёмная/как в Telegram), хранится в `localStorage` телефона, не синхронизируется | владелец хочет иногда освежать вид |
 | `HashRouter` | Mini App — статика на том же сервере, без серверных маршрутов |
 | Docker + Caddy, `DOMAIN` необязателен | HTTPS автоматически; без домена бот работает, Caddy отдаёт HTTP на :80 |
-| Сервер: корейский VPS, по словам владельца (29.09) **1 ГБ RAM** (а не 2 ГБ, как считалось), Ubuntu 24.04, «OS만 설치», порты 22/80/443 | на 1 ГБ сборка образа идёт только со swap (`deploy/setup.sh` его создаёт); большие фото на сервере не разжимать — лимит 20 МБ / 50 Мп не поднимать; APM поставил бы Apache на 80-й порт и конфликтовал бы с Caddy |
+| Сервер — **домашний мини-ПК** (с 26.10; до этого корейский VPS с 1 ГБ RAM): Ryzen Embedded R2544, 16 ГБ, SSD 250 ГБ; на хосте Ubuntu + LXD, CRM — в LXD-контейнере **`davron`** (Ubuntu 26.04, ему выделено 7 ГБ RAM, ~100 ГБ диска), внутри Docker (`/opt/buyer-crm`: `crm` + `caddy` на :80). Снаружи: `buyercrm.duckdns.org` → роутер 80/443 → nginx + Let's Encrypt **на хосте** → `10.89.76.186:80` (Caddy в `davron`) → CRM; DuckDNS обновляет cron в `davron`. Подробно — `docs/home-server.md` | без платы за VPS и с запасом памяти; прямой путь быстрее Tailscale Funnel (тот тормозил). Рядом в `davron` может жить другое (`/opt/<имя>`); порт 80 занят Caddy CRM; nginx и сайт второго блока на хосте не трогать; том `buyer-crm_crm_data` — база, никаких `docker volume prune`/`--volumes`. `deploy/setup.sh` со swap — для чистого VPS (1 ГБ); лимит фото 20 МБ / 50 Мп не поднимать |
 
 ## 10. Команды разработки
 
@@ -332,8 +328,7 @@ web/
 cd backend
 python -m venv .venv && . .venv/bin/activate && pip install -r requirements-dev.txt
 ruff check crm tests && ruff format --check crm tests
-python -m pytest -q                                   # memory + sqlite (эмулятор пропускается)
-firebase emulators:exec --only firestore --project demo-buyer-crm "cd backend && python -m pytest -q"  # + Firestore
+python -m pytest -q                                   # каждый тест с хранилищем — на памяти и на SQLite
 python -m crm.server --demo                           # демо без ключей: http://localhost:8080
 python -m crm.tools.doctor                            # проверка настроек (read-only)
 python -m crm.tools.backup [--list | --restore FILE]  # копии базы
@@ -381,9 +376,9 @@ docker compose exec crm python -m crm.tools.doctor
   в `main` сразу после готовности, не дожидаясь проверки («проверить на сервере не могу»): проверить
   самим (ruff, pytest, typecheck, сборка, скриншоты в демо), закоммитить в рабочую ветку и
   fast-forward влить в `main`. Сервер обновляется с `main`.
-* **В конце каждого ответа с изменениями — готовые команды для владельца** (он работает из Windows
-  CMD): вход на сервер `ssh root@1.234.80.178` и обновление
-  `cd /opt/buyer-crm && git pull && docker compose up -d --build`.
+* **В конце каждого ответа с изменениями — как обновить**: в Mini App «Настройки» → «Обновить CRM»
+  (кнопка, `deploy/install-updater.sh`) или на сервере (владелец заходит по SSH из Windows CMD, приглашение
+  `root@davron`): `cd /opt/buyer-crm && git pull && docker compose up -d --build`.
 * **Теги версий.** Когда владелец говорит, что версия стабильная, ставить на коммит в `main`
   аннотированный тег `v1.0`, `v1.1`, `v1.2` … (следующий номер по порядку; `v2.0` — только по
   решению владельца) и пушить тег (`git push origin vX.Y`). Без слов владельца тег не ставить.

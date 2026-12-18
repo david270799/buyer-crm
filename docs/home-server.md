@@ -1,7 +1,23 @@
-# Перенос CRM на домашний мини-ПК (Ryzen Embedded R2544, 16 ГБ, SSD 250 ГБ)
+# CRM на домашнем мини-ПК (Ryzen Embedded R2544, 16 ГБ, SSD 250 ГБ)
 
-Составлено 22.10.2026. Секретов здесь нет: токен бота, ключ Gemini и пароли вводятся только на
-серверах, в чат их не присылать.
+Составлено 22.10.2026 как план переноса с VPS; сверху — как всё устроено сейчас. Секретов здесь
+нет: токен бота, ключ Gemini и пароли вводятся только на серверах, в чат их не присылать.
+
+## Как устроено сейчас (проверено 09.11.2026)
+
+* **Хост:** мини-ПК, Ubuntu + **LXD**. На хосте: nginx + certbot (Let's Encrypt) для
+  `buyercrm.duckdns.org` и сайт «второго блока» — их не трогать.
+* **LXD-контейнер `davron`** (здесь работает CRM; владелец заходит по SSH, приглашение `root@davron`):
+  Ubuntu 26.04, x86_64, 7 ГБ RAM, ~100 ГБ диска, без swap; Docker + docker compose, git, Python 3.14
+  (без pip — свои программы запускать в Docker). Адрес в сети LXD — `10.89.76.186`, есть Tailscale.
+  `ufw` выключен; порт 80 занят Caddy CRM, 22 — SSH. Автообновления безопасности включены.
+* **CRM:** `/opt/buyer-crm` — `docker compose` (`crm` + `caddy` на :80, `restart: unless-stopped`),
+  данные — том `buyer-crm_crm_data`; `.env` — права 600. Обновление — кнопка «Обновить CRM» или
+  `cd /opt/buyer-crm && git pull && docker compose up -d --build`.
+* **Путь снаружи:** телефон → `buyercrm.duckdns.org` (домашний IP) → роутер 80/443 → nginx на хосте →
+  `10.89.76.186:80` → Caddy (HTTP) → CRM. DuckDNS обновляет cron в `davron` каждые 5 минут.
+* **Рядом в `davron`:** `/opt/mail-notifier` — отдельный сервис владельца (почта → Telegram, свой бот).
+* **Нельзя:** `docker volume prune`, `docker compose down -v` и всё с `--volumes` (в томе — база CRM).
 
 ## Какую систему ставить
 
