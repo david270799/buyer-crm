@@ -20,6 +20,8 @@ interface TelegramWebApp {
   downloadFile?(params: { url: string; file_name: string }, callback?: (accepted: boolean) => void): void;
   // Bot API 8.0: a shortcut to the Mini App on the phone's home screen.
   addToHomeScreen?(): void;
+  // Bot API 8.0: keep the screen upright (the warehouse, 18.12.2026).
+  lockOrientation?(): void;
   // Bot API 7.2: fingerprint / Face ID.
   BiometricManager?: BiometricManager;
   checkHomeScreenStatus?(callback: (status: HomeScreenStatus) => void): void;
@@ -76,6 +78,9 @@ export function setupTelegram(onTheme: (scheme: "light" | "dark") => void): void
   app.expand();
   try {
     if (app.isVersionAtLeast("7.7")) app.disableVerticalSwipes?.();
+    // Upright only on phones (the owner, 18.12.2026: the phone lies sideways at
+    // the warehouse and the screen turned); a computer's window is left alone.
+    if (app.isVersionAtLeast("8.0") && PHONES.includes(app.platform)) app.lockOrientation?.();
   } catch {
     /* older clients */
   }
