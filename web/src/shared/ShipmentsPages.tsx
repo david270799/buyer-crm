@@ -262,12 +262,8 @@ function DeliveredConfirm({ shipment, onClose }: { shipment: Shipment; onClose: 
           onError: (e) => toast(errorText(e), "error"),
         })
       }
-    >
-      <div className="small">
-        Все заказы отправки <b className="num">{shipment.tracking_code ?? shipment.shipment_number ?? ""}</b> станут
-        «Доставлен».
-      </div>
-    </Confirm>
+      text={`Все заказы отправки ${shipment.tracking_code ?? shipment.shipment_number ?? ""} станут «Доставлен».`}
+    />
   );
 }
 

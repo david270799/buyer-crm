@@ -20,6 +20,12 @@ interface TelegramWebApp {
   downloadFile?(params: { url: string; file_name: string }, callback?: (accepted: boolean) => void): void;
   // Bot API 8.0: a shortcut to the Mini App on the phone's home screen.
   addToHomeScreen?(): void;
+  // Bot API 6.2: Telegram's own dialogs and the «close anyway?» question.
+  showPopup?(params: PopupParams, callback?: (buttonId: string) => void): void;
+  enableClosingConfirmation?(): void;
+  disableClosingConfirmation?(): void;
+  // Bot API 7.0: «Настройки» in the Mini App's «⋮» menu.
+  SettingsButton?: { show(): void; hide(): void; onClick(cb: () => void): void; offClick(cb: () => void): void };
   // Bot API 8.0: keep the screen upright (the warehouse, 18.12.2026).
   lockOrientation?(): void;
   // Bot API 7.2: fingerprint / Face ID.
@@ -32,6 +38,12 @@ interface TelegramWebApp {
     notificationOccurred(type: "success" | "error" | "warning"): void;
     selectionChanged(): void;
   };
+}
+
+interface PopupParams {
+  title?: string;
+  message: string;
+  buttons?: { id?: string; type?: "default" | "ok" | "close" | "cancel" | "destructive"; text?: string }[];
 }
 
 interface BiometricManager {
@@ -353,4 +365,45 @@ export function openBiometricSettings(): void {
   } catch {
     /* nothing to open */
   }
+}
+
+// --- Telegram's own dialogs (Bot API 6.2, 18.12.2026) -------------------------
+
+function versionAtLeast(app: TelegramWebApp, version: string): boolean {
+  try {
+    return app.isVersionAtLeast(version);
+  } catch {
+    return false;
+  }
+}
+
+/** Can Telegram draw the confirm dialog itself? (Browser dialogs freeze it.) */
+export function canTelegramConfirm(): boolean {
+  const app = webApp();
+  return Boolean(app?.showPopup && versionAtLeast(app, "6.2"));
+}
+
+const cut = (text: string, max: number) => (text.length > max ? `${text.slice(0, max - 1)}…` : text);
+
+/** Telegram's dialog with «Отмена» and one action; resolves true on the action. */
+export function telegramConfirm(params: { title: string; message: string; action: string; danger?: boolean }): Promise<boolean> {
+  const app = webApp();
+  if (!app?.showPopup) return Promise.resolve(false);
+  return new Promise((resolve) => {
+    try {
+      app.showPopup!(
+        {
+          title: cut(params.title, 64),
+          message: cut(params.message, 256),
+          buttons: [
+            { id: "cancel", type: "cancel" },
+            { id: "ok", type: params.danger ? "destructive" : "default", text: cut(params.action, 64) },
+          ],
+        },
+        (id) => resolve(id === "ok"),
+      );
+    } catch {
+      resolve(false);
+    }
+  });
 }

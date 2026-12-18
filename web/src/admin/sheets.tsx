@@ -970,12 +970,8 @@ function ShipmentUndeliverButton({ orders }: { orders: Order[] }) {
               },
             )
           }
-        >
-          <div className="small">
-            Отмена отметки «Доставлено» (например, клиент нажал по ошибке). Заказы снова станут «Отправлен»:{" "}
-            {delivered.map((o) => o.id).join(", ")}. Деньги не меняются.
-          </div>
-        </Confirm>
+          text={`Отметка «Доставлено» снимается (например, клиент нажал по ошибке). Снова «Отправлен»: ${delivered.map((o) => o.id).join(", ")}. Деньги не меняются.`}
+        />
       )}
     </>
   );
@@ -1011,14 +1007,8 @@ export function ShipmentDeliveredButton({ orders }: { orders: Order[] }) {
               },
             )
           }
-        >
-          <div className="small">
-            Все заказы этой отправки получат статус «Доставлен»: {pending.map((o) => o.id).join(", ")}.
-          </div>
-          <div className="small muted" style={{ marginTop: 8 }}>
-            Деньги не двигаются. Клиент увидит смену статуса, на фото в группе появится реакция.
-          </div>
-        </Confirm>
+          text={`Станут «Доставлен»: ${pending.map((o) => o.id).join(", ")}. Деньги не двигаются; клиент увидит смену статуса, на фото в канале появится реакция.`}
+        />
       )}
     </>
   );

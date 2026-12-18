@@ -15,7 +15,7 @@ import { createPortal } from "react-dom";
 import { useSettings } from "../api/hooks";
 import { formatAmountInput, formatUsdInput, krw, parseAmount, parseUsd, usdToKrw } from "../lib/format";
 import { motionAllowed } from "../lib/skin";
-import { haptic } from "../telegram";
+import { canTelegramConfirm, haptic, telegramConfirm } from "../telegram";
 
 // --- states -----------------------------------------------------------------
 
@@ -139,9 +139,14 @@ export function errorText(error: unknown): string {
 
 // --- confirm ------------------------------------------------------------------
 
+/** A yes / no question. With `text` (a plain sentence, nothing else to show)
+ * Telegram draws it as its own dialog (18.12.2026); otherwise — and outside
+ * Telegram — the app's sheet. Never window.confirm(): Telegram on a phone does
+ * not show it and the Mini App freezes. */
 export function Confirm({
   title,
   children,
+  text,
   confirmLabel,
   danger,
   busy,
@@ -149,13 +154,29 @@ export function Confirm({
   onClose,
 }: {
   title: string;
-  children: ReactNode;
+  children?: ReactNode;
+  text?: string;
   confirmLabel: string;
   danger?: boolean;
   busy?: boolean;
   onConfirm: () => void;
   onClose: () => void;
 }) {
+  const native = Boolean(text) && canTelegramConfirm();
+  const asked = useRef(false);
+  const wasBusy = useRef(false);
+  useEffect(() => {
+    if (!native || asked.current) return;
+    asked.current = true;
+    telegramConfirm({ title, message: text!, action: confirmLabel, danger }).then((yes) => (yes ? onConfirm() : onClose()));
+    // Asked once per opening.
+      }, [native]);
+  useEffect(() => {
+    // The action failed (success closes the question): let it be asked again.
+    if (native && wasBusy.current && !busy) onClose();
+    wasBusy.current = Boolean(busy);
+  }, [native, busy, onClose]);
+  if (native) return null;
   return (
     <Sheet
       title={title}
@@ -171,7 +192,7 @@ export function Confirm({
         </>
       }
     >
-      {children}
+      {children ?? <div className="small">{text}</div>}
     </Sheet>
   );
 }

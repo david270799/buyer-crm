@@ -410,7 +410,7 @@ docker compose exec crm python -m crm.tools.doctor
   проверка — §11.
 * Telegram на телефоне не показывает окна браузера `window.confirm/alert/prompt` — Mini App просто
   зависает (крестик на фото склада, 11.12.2026). Подтверждения — только компонентом `Confirm` (или без
-  них). Выбор фото — только `PhotoPick`: поле `<input type=file>` невидимо лежит поверх кнопки и
+  них); `Confirm` с `text=` (18.12) в Telegram показывается окном `showPopup`, с `children` — нижним листом CRM. Выбор фото — только `PhotoPick`: поле `<input type=file>` невидимо лежит поверх кнопки и
   нажимается пальцем напрямую; `input.click()` из скрипта и `<label>` вокруг скрытого поля на Android
   не открывают галерею.
 * В облачной песочнице Claude сборка Docker-образа падает на pip/npm из-за TLS-прокси — это особенность

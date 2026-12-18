@@ -356,11 +356,8 @@ function AnnounceButton() {
               onError: (e) => toast(errorText(e), "error"),
             })
           }
-        >
-          <div className="small">
-            Клиенту в Telegram придёт: «🛍 Витрина обновилась» — сколько новых товаров и кнопка, которая откроет витрину.
-          </div>
-        </Confirm>
+          text="Клиенту в Telegram придёт «🛍 Витрина обновилась»: сколько новых товаров и кнопка, которая откроет витрину."
+        />
       )}
     </>
   );
@@ -418,12 +415,8 @@ function DeleteBar({ choose, all, what }: { choose: Choosing; all: string[]; wha
               onError: (e) => toast(errorText(e), "error"),
             })
           }
-        >
-          <div className="small">
-            {asking.length === all.length ? `Все карточки ${what} будут удалены.` : "Выбранные карточки будут удалены."} Заказы, уже
-            сделанные по ним, останутся.
-          </div>
-        </Confirm>
+          text={`${asking.length === all.length ? `Все карточки ${what} будут удалены.` : "Выбранные карточки будут удалены."} Заказы, уже сделанные по ним, останутся.`}
+        />
       )}
     </>
   );
