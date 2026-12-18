@@ -1,5 +1,6 @@
 import { useState } from "react";
 
+import { Seg, Switch } from "../components/ui";
 import {
   saveMotion,
   savedMotion,
@@ -12,34 +13,30 @@ import {
   type ThemeMode,
 } from "../lib/skin";
 
+const MODES: { value: ThemeMode; label: string }[] = [
+  { value: "auto", label: "Telegram" },
+  { value: "light", label: "Светлая" },
+  { value: "dark", label: "Тёмная" },
+];
+
 /** «Оформление»: light/dark and the look. Each person picks for themselves —
  * stored on their phone only (localStorage), never synced. */
 export function AppearanceSettings() {
   const [skin, setSkin] = useState<Skin>(savedSkin());
   const [mode, setMode] = useState<ThemeMode>(savedThemeMode());
   const [motion, setMotion] = useState(savedMotion());
-  const modes: [ThemeMode, string][] = [
-    ["auto", "Как в Telegram"],
-    ["light", "Светлая"],
-    ["dark", "Тёмная"],
-  ];
   return (
     <div className="card pad stack">
       <h3>Оформление</h3>
-      <div className="chips">
-        {modes.map(([value, label]) => (
-          <button
-            key={value}
-            className={`chip ${mode === value ? "active" : ""}`}
-            onClick={() => {
-              saveThemeMode(value);
-              setMode(value);
-            }}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
+      <Seg
+        label="Тема"
+        value={mode}
+        options={MODES}
+        onChange={(value) => {
+          saveThemeMode(value);
+          setMode(value);
+        }}
+      />
       <div className="skin-grid">
         {SKINS.map((s) => (
           <button
@@ -60,24 +57,14 @@ export function AppearanceSettings() {
           </button>
         ))}
       </div>
-      <div className="row" style={{ justifyContent: "space-between" }}>
-        <b className="small">Анимации</b>
-        <div className="chips">
-          {([true, false] as const).map((on) => (
-            <button
-              key={String(on)}
-              className={`chip ${motion === on ? "active" : ""}`}
-              onClick={() => {
-                saveMotion(on);
-                setMotion(on);
-              }}
-            >
-              {on ? "Вкл" : "Выкл"}
-            </button>
-          ))}
-        </div>
-      </div>
+      <Switch
+        label="Анимации"
+        checked={motion}
+        onChange={(on) => {
+          saveMotion(on);
+          setMotion(on);
+        }}
+      />
     </div>
   );
 }
-

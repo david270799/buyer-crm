@@ -3,7 +3,7 @@ import { type ReactNode, useEffect, useState } from "react";
 
 import { ApiError, post, put } from "../api/client";
 import { useSecurity } from "../api/hooks";
-import { errorText, Sheet, useToast } from "../components/ui";
+import { errorText, Sheet, Switch, useToast } from "../components/ui";
 import {
   type Biometrics,
   biometricUnlock,
@@ -233,23 +233,24 @@ export function PinSettings() {
   };
   return (
     <div className="card pad stack">
-      <h3>PIN-код</h3>
-      <div className="small muted">
-        {isSet
-          ? "Включён: при открытии CRM нужно ввести код. Клиент его не видит. Забыли — напишите боту /pin off."
-          : "Не задан. С кодом CRM не откроет тот, у кого окажется ваш телефон."}
-      </div>
-      <div className="row" style={{ gap: 8 }}>
-        <button className="btn primary" onClick={() => setSetting(true)}>
-          {isSet ? "Сменить PIN" : "Задать PIN"}
-        </button>
-        {isSet && (
-          <button className="btn ghost" onClick={() => save(null)}>
-            Выключить
+      <div className="set-head">
+        <div>
+          <h3>PIN-код</h3>
+          <div className="small muted">{isSet ? "включён" : "не задан"}</div>
+        </div>
+        <div className="row" style={{ gap: 6 }}>
+          {isSet && (
+            <button className="btn ghost small" onClick={() => save(null)}>
+              Выключить
+            </button>
+          )}
+          <button className={`btn small${isSet ? "" : " primary"}`} onClick={() => setSetting(true)}>
+            {isSet ? "Сменить" : "Задать"}
           </button>
-        )}
+        </div>
       </div>
       {isSet && <BiometricSwitch />}
+      {isSet && <div className="tiny faint">Забыли PIN — напишите боту /pin off</div>}
       {setting && <NewPinSheet onClose={() => setSetting(false)} onDone={(pin) => save(pin).then(() => setSetting(false))} />}
     </div>
   );
@@ -283,22 +284,7 @@ function BiometricSwitch() {
     haptic("success");
     toast(`Вход по ${name} включён`);
   };
-  return (
-    <div className="row" style={{ justifyContent: "space-between", gap: 12 }}>
-      <div className="small">
-        <div>Вход по {name}</div>
-        <div className="tiny faint">PIN остаётся запасным</div>
-      </div>
-      <div className="chips">
-        <button className={`chip ${on ? "active" : ""}`} onClick={() => !on && toggle()}>
-          Вкл
-        </button>
-        <button className={`chip ${on ? "" : "active"}`} onClick={() => on && toggle()}>
-          Выкл
-        </button>
-      </div>
-    </div>
-  );
+  return <Switch label={`Вход по ${name}`} checked={on} onChange={() => toggle()} />;
 }
 
 const NEW_PIN_LENGTH = 4;

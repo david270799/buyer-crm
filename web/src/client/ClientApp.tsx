@@ -9,7 +9,7 @@ import { OrderCard } from "../components/orders";
 import { Empty, ErrorState, Loading, useDebounced } from "../components/ui";
 import { plural } from "../lib/format";
 import { AppearanceSettings } from "../shared/AppearanceSettings";
-import { HomeScreenCard } from "../shared/HomeScreenCard";
+import { HomeScreenTile } from "../shared/HomeScreenTile";
 import { BalancePage } from "../shared/BalancePage";
 import {
   AttentionButton,
@@ -48,10 +48,12 @@ const settingsGear = (
 
 function ClientSettings() {
   return (
-    <>
+    <div className="stack">
       <AppearanceSettings />
-      <HomeScreenCard />
-    </>
+      <div className="set-tiles">
+        <HomeScreenTile />
+      </div>
+    </div>
   );
 }
 

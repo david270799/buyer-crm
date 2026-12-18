@@ -16,14 +16,14 @@ import { setClientPreview } from "../api/client";
 import { ShareButton, useShare } from "../components/ShareButton";
 import { balancePicture, shipmentPicture, sinceLastDeposit } from "../lib/shareCard";
 import { AppearanceSettings } from "../shared/AppearanceSettings";
-import { HomeScreenCard } from "../shared/HomeScreenCard";
+import { HomeScreenTile } from "../shared/HomeScreenTile";
 import { useCreateOrder, useTransactions, useOverview, useSetNotifications, useSetRate, useSettings } from "../api/hooks";
 import type { Category, NotificationSettings, NotifyLevel, NotifyRecipient, Shipment } from "../api/types";
 import { type NavItem, PageHead, Shell, useWide } from "../components/Layout";
 import { BalanceCard } from "../components/money";
 import { OrderCard } from "../components/orders";
-import { MoreMenu, CountUp, Empty, ErrorState, errorText, Field, Loading, MoneyInput, Switch, useClosingGuard, useToast } from "../components/ui";
-import { dateTime, krw } from "../lib/format";
+import { MoreMenu, CountUp, Empty, ErrorState, errorText, Field, Loading, MoneyInput, Seg, Switch, useClosingGuard, useToast } from "../components/ui";
+import { dateTime, krw, shortDate } from "../lib/format";
 import { BalancePage } from "../shared/BalancePage";
 import { StatusPipeline } from "../shared/filters";
 import { NotificationsPage } from "../shared/NotificationsPage";
@@ -33,7 +33,7 @@ import { OrderAdminPanel } from "./OrderAdminPanel";
 import { DeskDashboard } from "./DeskDashboard";
 import { AdminOrdersPage, ProblemBanner } from "./OrdersPage";
 import { PinSettings } from "./pin";
-import { UpdateCard } from "./UpdateCard";
+import { UpdateTile } from "./UpdateTile";
 import { ProfitPage } from "./profit";
 import { AiFillButton, MoneySheet, NewShipmentFlow, ShipmentDeliveredButton, ShipmentSplitButton, PhotoInput, type PhotoValue, recognizedFields, ShipmentEditSheet, useBalance } from "./sheets";
 
@@ -362,14 +362,14 @@ function FinancePage() {
 }
 
 const RECIPIENTS: { value: NotifyRecipient; label: string }[] = [
-  { value: "off", label: "Выключены" },
-  { value: "admins", label: "Только мне" },
+  { value: "off", label: "Выкл" },
+  { value: "admins", label: "Мне" },
   { value: "client", label: "Клиенту" },
-  { value: "both", label: "Мне и клиенту" },
+  { value: "both", label: "Обоим" },
 ];
 
 const LEVELS: { value: NotifyLevel; label: string }[] = [
-  { value: "important", label: "Только важные" },
+  { value: "important", label: "Важные" },
   { value: "all", label: "Все" },
 ];
 
@@ -384,45 +384,22 @@ function NotificationsCard({ settings }: { settings: NotificationSettings }) {
   const on = settings.recipient !== "off";
   return (
     <div className="card pad stack">
-      <h3>Уведомления в Telegram</h3>
-      <div className="small muted">
-        Бот пишет в личку о том же, что появляется в колокольчике: без закупочных цен и внутренних
-        комментариев. «Только мне» — чтобы проверить, как это выглядит, до того как включить клиенту.
-      </div>
-      <div className="stack" style={{ gap: 8 }}>
-        <div className="small muted">Кому</div>
-        <div className="chips" style={{ flexWrap: "wrap" }}>
-          {RECIPIENTS.map((r) => (
-            <button
-              key={r.value}
-              className={`chip${settings.recipient === r.value ? " active" : ""}`}
-              disabled={save.isPending}
-              onClick={() => settings.recipient !== r.value && change({ recipient: r.value })}
-            >
-              {r.label}
-            </button>
-          ))}
-        </div>
-      </div>
+      <h3>Уведомления в личку</h3>
+      <Seg
+        label="Кому"
+        value={settings.recipient}
+        options={RECIPIENTS}
+        disabled={save.isPending}
+        onChange={(recipient) => change({ recipient })}
+      />
       {on && (
-        <div className="stack" style={{ gap: 8 }}>
-          <div className="small muted">Что отправлять</div>
-          <div className="chips">
-            {LEVELS.map((l) => (
-              <button
-                key={l.value}
-                className={`chip${settings.level === l.value ? " active" : ""}`}
-                disabled={save.isPending}
-                onClick={() => settings.level !== l.value && change({ level: l.value })}
-              >
-                {l.label}
-              </button>
-            ))}
-          </div>
-          <div className="tiny faint">
-            Важные: отмена, перезаказ, отправка, стоимость доставки, корректировка баланса, «требует внимания».
-          </div>
-        </div>
+        <Seg
+          label="Что отправлять"
+          value={settings.level}
+          options={LEVELS}
+          disabled={save.isPending}
+          onChange={(level) => change({ level })}
+        />
       )}
       {(settings.recipient === "client" || settings.recipient === "both") && !settings.client_has_telegram && (
         <div className="banner warning small">У клиента не указан Telegram ID — отправлять некому.</div>
@@ -441,12 +418,6 @@ function NotificationsCard({ settings }: { settings: NotificationSettings }) {
       {on && settings.last_sent_at && !settings.last_error && (
         <div className="tiny faint">Последнее уведомление отправлено {dateTime(settings.last_sent_at)}</div>
       )}
-      {on && (
-        <div className="tiny faint">
-          Получатель должен хотя бы раз открыть бота в личке и нажать «Start» — иначе Telegram не даёт боту
-          написать первым.
-        </div>
-      )}
     </div>
   );
 }
@@ -461,25 +432,14 @@ function SettingsPage({ onLeaveDemo }: { onLeaveDemo?: () => void }) {
     <>
       <div className="stack settings-grid">
         <AppearanceSettings />
-        <HomeScreenCard />
         <div className="card pad stack">
-          <h3>Как видит клиент</h3>
-          <button className="btn" style={{ alignSelf: "flex-start" }} onClick={() => setClientPreview(true)}>
-            <Eye size={16} /> Посмотреть как клиент
-          </button>
-        </div>
-        <PinSettings />
-        <UpdateCard />
-        <div className="card pad stack">
-          <h3>Курс KRW / USD</h3>
-          <div className="small muted">
-            Баланс в долларах = баланс в вонах ÷ курс. Сейчас:{" "}
-            <b className="num">{current ? `1 $ = ${current.toLocaleString("en-US")} ₩` : "не задан"}</b>
-            {settings.data?.updated_at ? ` · ${dateTime(settings.data.updated_at)}` : ""}
+          <div className="set-head">
+            <h3>Курс $</h3>
+            {settings.data?.updated_at && <span className="small muted">обновлён {shortDate(settings.data.updated_at)}</span>}
           </div>
           <div className="row">
             <div className="grow">
-              <MoneyInput value={rate} onChange={setRateValue} placeholder={current ? String(current) : "1350"} />
+              <MoneyInput value={rate} onChange={setRateValue} placeholder={current ? `1 $ = ${current.toLocaleString("en-US")} ₩` : "1350"} />
             </div>
             <button
               className="btn primary"
@@ -499,13 +459,18 @@ function SettingsPage({ onLeaveDemo }: { onLeaveDemo?: () => void }) {
           </div>
         </div>
         {settings.data?.notifications && <NotificationsCard settings={settings.data.notifications} />}
-        <div className="card pad stack">
-          <h3>Фото</h3>
-          <div className="small muted">
-            {settings.data?.uploads_enabled
-              ? "Загрузка фото включена: изображения сжимаются в WebP и хранятся отдельно от базы."
-              : "Хранилище фото не настроено."}
-          </div>
+        <PinSettings />
+        <div className="set-tiles">
+          <HomeScreenTile />
+          <button type="button" className="set-tile" onClick={() => setClientPreview(true)}>
+            <Eye size={20} />
+            <span>
+              Как видит
+              <br />
+              клиент
+            </span>
+          </button>
+          <UpdateTile />
         </div>
         {onLeaveDemo && (
           <button className="btn ghost" onClick={onLeaveDemo}>
