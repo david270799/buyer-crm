@@ -22,7 +22,7 @@ import type { Category, NotificationSettings, NotifyLevel, NotifyRecipient, Ship
 import { type NavItem, PageHead, Shell, useWide } from "../components/Layout";
 import { BalanceCard } from "../components/money";
 import { OrderCard } from "../components/orders";
-import { MoreMenu, CountUp, Empty, ErrorState, errorText, Field, Loading, MoneyInput, Switch, useToast } from "../components/ui";
+import { MoreMenu, CountUp, Empty, ErrorState, errorText, Field, Loading, MoneyInput, Switch, useClosingGuard, useToast } from "../components/ui";
 import { dateTime, krw } from "../lib/format";
 import { BalancePage } from "../shared/BalancePage";
 import { StatusPipeline } from "../shared/filters";
@@ -146,6 +146,9 @@ function NewOrderPage() {
   const set = (key: keyof typeof form, value: string) => setForm({ ...form, [key]: value });
   const text = (v: string) => v.trim() || null;
   const canBuy = purchase !== null && price !== null && price > 0;
+  const dirty =
+    Object.values(form).some((v) => v.trim() !== "") || photo.photo_url !== null || purchase !== null || price !== null;
+  useClosingGuard(dirty && !create.isSuccess);
   const submit = () =>
     create.mutate(
       {

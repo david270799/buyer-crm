@@ -15,7 +15,7 @@ import { createPortal } from "react-dom";
 import { useSettings } from "../api/hooks";
 import { formatAmountInput, formatUsdInput, krw, parseAmount, parseUsd, usdToKrw } from "../lib/format";
 import { motionAllowed } from "../lib/skin";
-import { canTelegramConfirm, haptic, telegramConfirm } from "../telegram";
+import { canTelegramConfirm, haptic, holdClosing, telegramConfirm } from "../telegram";
 
 // --- states -----------------------------------------------------------------
 
@@ -58,6 +58,14 @@ export function Empty({ title, hint, icon }: { title: string; hint?: string; ico
 
 // --- sheet (bottom sheet on phones, dialog on desktop) ------------------------
 
+/** While `dirty`, Telegram asks before the Mini App closes (pages with a form). */
+export function useClosingGuard(dirty: boolean): void {
+  useEffect(() => {
+    if (!dirty) return undefined;
+    return holdClosing();
+  }, [dirty]);
+}
+
 export function Sheet({
   title,
   onClose,
@@ -69,6 +77,13 @@ export function Sheet({
   children: ReactNode;
   footer?: ReactNode;
 }) {
+  // Something typed into this sheet: Telegram asks before the Mini App closes
+  // (the owner, 18.12.2026); saved or closed — the question goes away.
+  const release = useRef<(() => void) | null>(null);
+  const markTyped = () => {
+    if (!release.current) release.current = holdClosing();
+  };
+  useEffect(() => () => release.current?.(), []);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", onKey);
@@ -84,7 +99,7 @@ export function Sheet({
   // list beside it were drawn over it. A portal to <body> leaves every layer.
   return createPortal(
     <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="sheet" role="dialog" aria-modal="true" aria-label={title}>
+      <div className="sheet" role="dialog" aria-modal="true" aria-label={title} onInput={markTyped} onChange={markTyped}>
         <div className="sheet-head">
           <h2>{title}</h2>
           <button className="btn icon-only ghost small" onClick={onClose} aria-label="Закрыть">

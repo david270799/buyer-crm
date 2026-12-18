@@ -407,3 +407,31 @@ export function telegramConfirm(params: { title: string; message: string; action
     }
   });
 }
+
+/** While a form has unsaved changes Telegram asks before closing the Mini App
+ * (swipe down or «×»). Several open forms each hold it; the question goes
+ * away when the last one is saved or closed. Returns the release. */
+let closingHolds = 0;
+
+function applyClosing(): void {
+  const app = webApp();
+  if (!app?.enableClosingConfirmation || !versionAtLeast(app, "6.2")) return;
+  try {
+    if (closingHolds > 0) app.enableClosingConfirmation();
+    else app.disableClosingConfirmation?.();
+  } catch {
+    /* older clients */
+  }
+}
+
+export function holdClosing(): () => void {
+  closingHolds += 1;
+  applyClosing();
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    closingHolds = Math.max(0, closingHolds - 1);
+    applyClosing();
+  };
+}
