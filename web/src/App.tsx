@@ -2,11 +2,13 @@ import { Eye, LogIn, ShieldAlert, UserRound } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
+import { AppLogin } from "./AppLogin";
 import { PinGate } from "./admin/pin";
 import { AdminApp } from "./admin/AdminApp";
 import { ApiError, hasCredentials, setClientPreview, setDemoRole } from "./api/client";
 import { useConfig, useMe } from "./api/hooks";
 import { ClientApp } from "./client/ClientApp";
+import { isAndroidApp, setAppToken } from "./lib/androidApp";
 import { takeDeepLink } from "./lib/deeplink";
 import { applyMotion, applySkin, savedMotion, savedSkin, savedThemeMode, THEME_EVENT } from "./lib/skin";
 import { colorScheme, setupTelegram, syncChrome } from "./telegram";
@@ -106,6 +108,19 @@ export function App() {
     window.location.reload();
   };
 
+  const signedOut = isAndroidApp() && me.error instanceof ApiError && me.error.status === 401;
+  useEffect(() => {
+    if (signedOut) setAppToken(null);
+  }, [signedOut]);
+
+  if (isAndroidApp() && (!credentials || signedOut)) {
+    return (
+      <AppLogin
+        reason={signedOut ? "Вход закончился — войдите снова." : undefined}
+        onSignedIn={() => window.location.reload()}
+      />
+    );
+  }
   if (!credentials) {
     if (config.isLoading) return <Splash />;
     if (config.data?.demo) return <DemoLogin onPick={pickDemo} />;

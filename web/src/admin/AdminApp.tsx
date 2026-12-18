@@ -34,6 +34,7 @@ import { DeskDashboard } from "./DeskDashboard";
 import { AdminOrdersPage, ProblemBanner } from "./OrdersPage";
 import { PinSettings } from "./pin";
 import { UpdateTile } from "./UpdateTile";
+import { AppLogoutTile } from "./AppLogoutTile";
 import { ProfitPage } from "./profit";
 import { AiFillButton, MoneySheet, NewShipmentFlow, ShipmentDeliveredButton, ShipmentSplitButton, PhotoInput, type PhotoValue, recognizedFields, ShipmentEditSheet, useBalance } from "./sheets";
 
@@ -471,6 +472,7 @@ function SettingsPage({ onLeaveDemo }: { onLeaveDemo?: () => void }) {
             </span>
           </button>
           <UpdateTile />
+          <AppLogoutTile />
         </div>
         {onLeaveDemo && (
           <button className="btn ghost" onClick={onLeaveDemo}>

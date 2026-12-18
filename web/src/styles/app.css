@@ -3915,3 +3915,11 @@ button.photo-tile {
     margin-bottom: 16px;
   }
 }
+
+/* Android app sign-in: the code to compare with the bot (18.12.2026). */
+.login-code {
+  font-size: 40px;
+  font-weight: 800;
+  letter-spacing: 0.2em;
+  padding-left: 0.2em;
+}

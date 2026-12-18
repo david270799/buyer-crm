@@ -1,6 +1,7 @@
 import { useState } from "react";
 
 import { Seg, Switch } from "../components/ui";
+import { isAndroidApp } from "../lib/androidApp";
 import {
   saveMotion,
   savedMotion,
@@ -14,7 +15,8 @@ import {
 } from "../lib/skin";
 
 const MODES: { value: ThemeMode; label: string }[] = [
-  { value: "auto", label: "Telegram" },
+  // In the Android app «auto» follows the phone's own theme.
+  { value: "auto", label: isAndroidApp() ? "Системная" : "Telegram" },
   { value: "light", label: "Светлая" },
   { value: "dark", label: "Тёмная" },
 ];

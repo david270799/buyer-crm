@@ -142,6 +142,8 @@ export function onFullscreenChange(onChange: () => void): () => void {
 }
 
 export function syncChrome(background: string): void {
+  // The Android app colours its status and navigation bars the same way.
+  window.CrmAndroid?.setChrome?.(background);
   const app = webApp();
   if (!app) return;
   try {

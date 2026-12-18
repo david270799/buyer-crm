@@ -1,3 +1,4 @@
+import { appToken } from "../lib/androidApp";
 import { initData } from "../telegram";
 
 const BASE = (import.meta.env.VITE_API_BASE as string | undefined)?.replace(/\/$/, "") ?? "";
@@ -53,6 +54,8 @@ export function setClientPreview(on: boolean): void {
 function authorization(): string | null {
   const data = initData();
   if (data) return `tma ${data}`;
+  const token = appToken();
+  if (token) return `app ${token}`;
   const role = demoRole();
   return role ? `demo ${role}` : null;
 }
