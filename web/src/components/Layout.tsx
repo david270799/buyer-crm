@@ -2,7 +2,7 @@ import { type LucideIcon, Maximize2, Minimize2 } from "lucide-react";
 import { type CSSProperties, type ReactNode, useEffect, useState } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
 
-import { backButton, canFullscreen, handleBackOverride, isFullscreen, onFullscreenChange, toggleFullscreen } from "../telegram";
+import { backButton, canFullscreen, handleBackOverride, isFullscreen, onFullscreenChange, settingsButton, toggleFullscreen } from "../telegram";
 import { ErrorBoundary } from "./ErrorBoundary";
 import { BellButton } from "./events";
 
@@ -86,7 +86,10 @@ export function Shell({
   topActions?: ReactNode;
 }) {
   const { pathname } = useLocation();
+  const navigate = useNavigate();
   useTelegramBack(nav);
+  // «Настройки» in Telegram's «⋮» menu opens our settings page (18.12.2026).
+  useEffect(() => settingsButton(() => navigate("/settings")), [navigate]);
   // Braces matter: an effect may return only a cleanup function. Telegram's
   // webview can make window.scrollTo return a value, and React would then
   // call it as a cleanup on the next navigation ("n is not a function").

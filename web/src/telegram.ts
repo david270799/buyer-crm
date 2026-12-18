@@ -435,3 +435,24 @@ export function holdClosing(): () => void {
     applyClosing();
   };
 }
+
+/** «Настройки» in the «⋮» menu of the Mini App (Bot API 7.0). Returns the undo. */
+export function settingsButton(onClick: () => void): () => void {
+  const app = webApp();
+  const button = app?.SettingsButton;
+  if (!app || !button || !versionAtLeast(app, "7.0")) return () => undefined;
+  try {
+    button.onClick(onClick);
+    button.show();
+  } catch {
+    return () => undefined;
+  }
+  return () => {
+    try {
+      button.offClick(onClick);
+      button.hide();
+    } catch {
+      /* gone */
+    }
+  };
+}
