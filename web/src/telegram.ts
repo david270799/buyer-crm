@@ -18,6 +18,9 @@ interface TelegramWebApp {
   disableVerticalSwipes?(): void;
   shareMessage?(msgId: string, callback?: (sent: boolean) => void): void;
   downloadFile?(params: { url: string; file_name: string }, callback?: (accepted: boolean) => void): void;
+  // Bot API 8.0: a shortcut to the Mini App on the phone's home screen.
+  addToHomeScreen?(): void;
+  checkHomeScreenStatus?(callback: (status: HomeScreenStatus) => void): void;
   onEvent(event: string, handler: () => void): void;
   offEvent?(event: string, handler: () => void): void;
   BackButton: { show(): void; hide(): void; onClick(cb: () => void): void; offClick(cb: () => void): void };
@@ -26,6 +29,10 @@ interface TelegramWebApp {
     selectionChanged(): void;
   };
 }
+
+/** What Telegram says about the home-screen shortcut. «unknown»: the
+ * platform cannot tell (Android launchers) — the button is still offered. */
+export type HomeScreenStatus = "unsupported" | "unknown" | "added" | "missed";
 
 declare global {
   interface Window {
@@ -200,4 +207,54 @@ export async function downloadFiles(files: { url: string; name: string }[]): Pro
     downloadFile(file.url, file.name);
     await new Promise((resolve) => setTimeout(resolve, 400));
   }
+}
+
+// --- home-screen shortcut (Bot API 8.0, 18.12.2026) ---------------------------
+
+function homeScreenApi(): TelegramWebApp | null {
+  const app = webApp();
+  if (!app?.addToHomeScreen || !app.checkHomeScreenStatus) return null;
+  try {
+    return app.isVersionAtLeast("8.0") ? app : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Is there a shortcut already? «unsupported» outside Telegram, on old
+ * versions and on platforms without home-screen shortcuts (desktop). */
+export function checkHomeScreen(): Promise<HomeScreenStatus> {
+  const app = homeScreenApi();
+  if (!app) return Promise.resolve("unsupported");
+  return new Promise((resolve) => {
+    // Some clients never answer: after 3 s treat it as «can't tell».
+    const timer = setTimeout(() => resolve("unknown"), 3000);
+    try {
+      app.checkHomeScreenStatus!((status) => {
+        clearTimeout(timer);
+        resolve(status ?? "unknown");
+      });
+    } catch {
+      clearTimeout(timer);
+      resolve("unsupported");
+    }
+  });
+}
+
+/** Telegram's own «Add to Home Screen» prompt. */
+export function addToHomeScreen(): void {
+  homeScreenApi()?.addToHomeScreen?.();
+}
+
+/** Telegram tells whether the shortcut was added (`homeScreenAdded`) or the
+ * prompt was declined / failed (`homeScreenFailed`). Returns the unsubscribe. */
+export function onHomeScreenResult(onAdded: () => void, onFailed: () => void): () => void {
+  const app = homeScreenApi();
+  if (!app) return () => undefined;
+  app.onEvent("homeScreenAdded", onAdded);
+  app.onEvent("homeScreenFailed", onFailed);
+  return () => {
+    app.offEvent?.("homeScreenAdded", onAdded);
+    app.offEvent?.("homeScreenFailed", onFailed);
+  };
 }

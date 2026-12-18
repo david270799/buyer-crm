@@ -16,6 +16,7 @@ import { setClientPreview } from "../api/client";
 import { ShareButton, useShare } from "../components/ShareButton";
 import { balancePicture, shipmentPicture, sinceLastDeposit } from "../lib/shareCard";
 import { AppearanceSettings } from "../shared/AppearanceSettings";
+import { HomeScreenCard } from "../shared/HomeScreenCard";
 import { useCreateOrder, useTransactions, useOverview, useSetNotifications, useSetRate, useSettings } from "../api/hooks";
 import type { Category, NotificationSettings, NotifyLevel, NotifyRecipient, Shipment } from "../api/types";
 import { type NavItem, PageHead, Shell, useWide } from "../components/Layout";
@@ -457,6 +458,7 @@ function SettingsPage({ onLeaveDemo }: { onLeaveDemo?: () => void }) {
     <>
       <div className="stack settings-grid">
         <AppearanceSettings />
+        <HomeScreenCard />
         <div className="card pad stack">
           <h3>Как видит клиент</h3>
           <button className="btn" style={{ alignSelf: "flex-start" }} onClick={() => setClientPreview(true)}>

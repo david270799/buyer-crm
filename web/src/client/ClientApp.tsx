@@ -9,6 +9,7 @@ import { OrderCard } from "../components/orders";
 import { Empty, ErrorState, Loading, useDebounced } from "../components/ui";
 import { plural } from "../lib/format";
 import { AppearanceSettings } from "../shared/AppearanceSettings";
+import { HomeScreenCard } from "../shared/HomeScreenCard";
 import { BalancePage } from "../shared/BalancePage";
 import {
   AttentionButton,
@@ -49,6 +50,7 @@ function ClientSettings() {
   return (
     <>
       <AppearanceSettings />
+      <HomeScreenCard />
     </>
   );
 }
