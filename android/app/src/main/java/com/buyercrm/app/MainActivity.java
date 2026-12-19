@@ -58,6 +58,10 @@ public class MainActivity extends Activity {
     private Uri home;
     private ValueCallback<Uri[]> fileCallback;
     private boolean restoreTyping;
+    private long pausedAt;
+
+    /** Back after this long: the page is reloaded, so a CRM update reaches the phone. */
+    private static final long RELOAD_AFTER_MS = 30 * 60 * 1000;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -99,7 +103,17 @@ public class MainActivity extends Activity {
         // The page keeps running (no web.onPause): the «Войти» screen goes on waiting
         // for the bot while the owner is in Telegram.
         web.evaluateJavascript(REMEMBER_JS, value -> restoreTyping = "\"1\"".equals(value));
+        pausedAt = System.currentTimeMillis();
         super.onPause();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        // A long break and nothing being typed: start from a fresh page (new CRM version).
+        if (pausedAt > 0 && System.currentTimeMillis() - pausedAt > RELOAD_AFTER_MS && !restoreTyping) {
+            web.reload();
+        }
     }
 
     @Override
@@ -207,8 +221,9 @@ public class MainActivity extends Activity {
         }
     }
 
-    /** `window.CrmAndroid` for the CRM page (web/src/lib/androidApp.ts). */
-    private class Bridge {
+    /** `window.CrmAndroid` for the CRM page (web/src/lib/androidApp.ts). Public, as
+     * WebView calls its methods by reflection. */
+    public class Bridge {
         @JavascriptInterface
         public void openExternal(String url) {
             runOnUiThread(() -> MainActivity.this.openExternal(Uri.parse(url)));
