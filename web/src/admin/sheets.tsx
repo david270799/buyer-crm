@@ -1586,8 +1586,8 @@ export function DuplicateConfirm({ order, onClose }: { order: Order; onClose: ()
     >
       <div className="stack" style={{ gap: 12 }}>
         <div className="small muted">
-          Новый заказ с тем же фото, брендом, моделью и размером — без цен. Цену каждой копии укажите отдельно
-          («Выкуп»). Деньги не двигаются.
+          Новый заказ с тем же фото, размером, ценами и магазином. Деньги не двигаются: копию выкупаете кнопкой
+          «Выкуп» — цены и магазин там уже заполнены.
         </div>
         <div className="row" style={{ gap: 12, justifyContent: "center" }}>
           <button className="btn" disabled={count <= 1} onClick={() => setCount((c) => c - 1)}>

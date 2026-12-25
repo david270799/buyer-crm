@@ -864,9 +864,11 @@ class OrderService:
 
     def duplicate(self, actor: Actor, order_id: str, count: int = 1) -> list[Order]:
         """«Копия»: the client wants the same item several times. Each copy is a new
-        order `new` with the same photo, brand, model, size and comments, but no
-        prices and no link to the Telegram message (the photo's reaction follows
-        the original). Prices are set on each copy separately."""
+        order `new` with the same photo, brand, model, sizes, comments, prices and
+        shop (the owner, 25.12.2026: «с ценой, с размерами и с каких магазинов»),
+        but no link to the Telegram message (the photo's reaction follows the
+        original). Nothing is charged: the copy is bought with «Выкуп», which
+        opens with these prices and shop already filled in."""
         require_admin(actor)
         if not 1 <= count <= 10:
             raise ValidationError("Количество копий — от 1 до 10.")
@@ -877,6 +879,10 @@ class OrderService:
             size=source.size,
             size_kr=source.size_kr,
             source_url=source.source_url,
+            shop=source.shop,
+            category=source.category,
+            purchase_price=source.purchase_price,
+            client_price=source.client_price,
             client_comment=source.client_comment,
             internal_comment=f"Копия {source.id}",
             photo_url=source.photo_url,
