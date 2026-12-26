@@ -752,6 +752,12 @@ async def test_question_offers_the_photo_and_name_of_an_earlier_order(db, env):
     take = listing.reply_markup.inline_keyboard[0][0]
     assert take.text == "N1"
     await e["press"](take.callback_data)
+    # 26.12.2026: first a question — take everything, or only the photo and name.
+    assert db.get("orders", order_id)["model"] != "Air Max 95"
+    asked = [m for m in e["session"].sent if isinstance(m, EditMessageText)][-1]
+    yes, no = asked.reply_markup.inline_keyboard[0]
+    assert "размер" in asked.text and yes.text == "✅ Да, всё"
+    await e["press"](no.callback_data)
     order = db.get("orders", order_id)
     assert (order["brand"], order["model"]) == ("Nike", "Air Max 95")
     assert order["photo_url"] == "/media/orders/good.webp" and order["category"] == "shoes"
