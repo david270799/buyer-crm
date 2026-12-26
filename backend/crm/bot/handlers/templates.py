@@ -1,8 +1,9 @@
 """«🔁 Из прошлого заказа» under «❓ Заказ N… — нужно проверить» (the owner,
 28.11.2026): the same model is ordered again with a poor photo; an earlier
 order of the same brand has a good photo and the right name. The button lists
-those orders (full names in the text, numbers on the buttons); a tap puts the
-earlier photo, brand, model and category on the new order. No money moves."""
+those orders (full names in the text, numbers on the buttons). A tap asks
+(26.12.2026) whether to take everything: «Да» — also sizes, prices, shop and
+its link; «Нет» — only the photo, brand, model and category. No money moves."""
 
 import asyncio
 
@@ -16,10 +17,11 @@ from crm.domain.errors import CRMError
 from crm.domain.ids import normalize_order_id
 from crm.services.common import Actor
 from crm.services.container import Services
-from crm.services.order_service import OrderUpdate
 
 LIST = "tpl:"  # tpl:{order}
-TAKE = "tpa:"  # tpa:{order}:{earlier order}
+TAKE = "tpa:"  # tpa:{order}:{earlier order} → the question
+ALL = "tpy:"  # tpy:{order}:{earlier order} — everything
+BASIC = "tpn:"  # tpn:{order}:{earlier order} — photo and name only
 MAX_SHOWN = 20
 
 
@@ -65,29 +67,54 @@ def build(services: Services) -> Router:
         )
         await query.message.answer(text, reply_markup=InlineKeyboardMarkup(inline_keyboard=rows))
 
-    async def on_take(query: CallbackQuery, actor: Actor | None) -> None:
-        order_id, _, source_id = (query.data or "")[len(TAKE) :].partition(":")
+    async def on_take(query: CallbackQuery) -> None:
+        pair = (query.data or "")[len(TAKE) :]
+        order_id, _, source_id = pair.partition(":")
+        await query.answer()
+        if query.message is None:
+            return
+        keyboard = InlineKeyboardMarkup(
+            inline_keyboard=[
+                [
+                    InlineKeyboardButton(text="✅ Да, всё", callback_data=f"{ALL}{pair}"),
+                    InlineKeyboardButton(
+                        text="Нет, фото и название", callback_data=f"{BASIC}{pair}"
+                    ),
+                ]
+            ]
+        )
+        await query.message.edit_text(
+            f"🔁 Взять из <b>{fmt.e(source_id)}</b> для <b>{fmt.e(order_id)}</b> ещё и размер, "
+            "цены, ссылку и магазин?",
+            reply_markup=keyboard,
+        )
+
+    async def on_apply(query: CallbackQuery, actor: Actor | None) -> None:
+        data = query.data or ""
+        everything = data.startswith(ALL)
+        order_id, _, source_id = data[len(ALL) :].partition(":")
         try:
-            source = await asyncio.to_thread(services.orders.get_order, actor, source_id)
-            update = OrderUpdate(
-                brand=source.brand,
-                model=source.model,
-                photo_url=source.photo_url,
-                thumbnail_url=source.thumbnail_url,
-                **({"category": source.category} if source.category else {}),
+            order = await asyncio.to_thread(
+                services.orders.take_from, actor, order_id, source_id, everything=everything
             )
-            order = await asyncio.to_thread(services.orders.update_details, actor, order_id, update)
         except CRMError as exc:
             await query.answer(exc.user_message, show_alert=True)
             return
         await query.answer("Готово")
         if query.message is not None:
             name = " ".join(p for p in (order.brand, order.model) if p)
+            what = "фото, название, размер, цены и магазин" if everything else "фото и название"
+            note = ""
+            if everything and order.status.value != "new":
+                note = "\nЦены не менялись: заказ уже выкуплен."
             await query.message.edit_text(
-                f"✅ <b>{fmt.e(order.id)}</b>: фото и название взяты из "
-                f"{fmt.e(source.id)} — {fmt.e(name)}."
+                f"✅ <b>{fmt.e(order.id)}</b>: {what} взяты из {fmt.e(source_id)} — "
+                f"{fmt.e(name)}.{note}"
             )
 
     router.callback_query.register(on_list, F.data.startswith(LIST), HasRole(Role.ADMIN))
     router.callback_query.register(on_take, F.data.startswith(TAKE), HasRole(Role.ADMIN))
+    router.callback_query.register(
+        on_apply, F.data.startswith(ALL) | F.data.startswith(BASIC), HasRole(Role.ADMIN)
+    )
     return router

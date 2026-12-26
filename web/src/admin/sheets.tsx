@@ -1380,6 +1380,20 @@ export function EditOrderSheet({ order, onClose }: { order: Order; onClose: () =
           }
           onPhoto={(photo) => setForm((f) => ({ ...f, photo }))}
           onCategory={(category) => setForm((f) => ({ ...f, category }))}
+          onDetails={(o) =>
+            // An empty field of the earlier order keeps what this one has.
+            setForm((f) => ({
+              ...f,
+              size: o.size || f.size,
+              size_kr: o.size_kr || f.size_kr,
+              source_url: o.source_url || f.source_url,
+              shop: o.shop || f.shop,
+              // Prices only while this order can still change them (before «Выкуп»).
+              ...(editablePrices
+                ? { purchase_price: o.purchase_price ?? f.purchase_price, client_price: o.client_price ?? f.client_price }
+                : {}),
+            }))
+          }
         />
         {editablePrices && (
           <>
@@ -1613,17 +1627,26 @@ function LinkFill({
   onBrandModel,
   onPhoto,
   onCategory,
+  onDetails,
 }: {
   url: string;
   orderId?: string;
   onBrandModel: (brand: string | null, model: string | null) => void;
   onPhoto: (photo: PhotoValue) => void;
   onCategory?: (category: Category) => void;
+  /** «Да»: sizes, prices, the shop and its link of the earlier order too (26.12.2026). */
+  onDetails?: (order: Order) => void;
 }) {
   const toast = useToast();
   const [busy, setBusy] = useState(false);
   const [found, setFound] = useState<LinkImport | null>(null);
   const [fromOrder, setFromOrder] = useState(false);
+  const [picked, setPicked] = useState<Order | null>(null);
+  const takeBasic = (o: Order) => {
+    onBrandModel(o.brand, o.model);
+    onPhoto({ photo_url: o.photo_url, thumbnail_url: o.thumbnail_url });
+    if (o.category) onCategory?.(o.category);
+  };
   const run = async () => {
     if (!url.trim()) {
       toast("Сначала впишите ссылку", "error");
@@ -1659,12 +1682,34 @@ function LinkFill({
         <EarlierOrders
           orderId={orderId}
           onPick={(o) => {
-            onBrandModel(o.brand, o.model);
-            onPhoto({ photo_url: o.photo_url, thumbnail_url: o.thumbnail_url });
-            if (o.category) onCategory?.(o.category);
             setFromOrder(false);
+            if (onDetails) {
+              setPicked(o);
+              return;
+            }
+            takeBasic(o);
             toast(`Взято из ${o.id} — сохраните заказ`);
           }}
+        />
+      )}
+      {picked && (
+        <Confirm
+          title={`Взять из ${picked.id}`}
+          text="Перенести ещё размер, цены, ссылку и магазин? «Нет» — только фото и название."
+          confirmLabel="Да, всё"
+          declineLabel="Нет"
+          onConfirm={() => {
+            takeBasic(picked);
+            onDetails?.(picked);
+            setPicked(null);
+            toast(`Всё взято из ${picked.id} — сохраните заказ`);
+          }}
+          onDecline={() => {
+            takeBasic(picked);
+            setPicked(null);
+            toast(`Фото и название из ${picked.id} — сохраните заказ`);
+          }}
+          onClose={() => setPicked(null)}
         />
       )}
       {found && (

@@ -478,6 +478,38 @@ class OrderService:
                 break
         return found
 
+    def take_from(
+        self, actor: Actor, order_id: str, source_id: str, *, everything: bool = False
+    ) -> Order:
+        """«Из прошлого заказа»: put the earlier order's photo, brand, model and
+        category on this order. With `everything` (the owner, 26.12.2026: «Да» —
+        «с ценой, с размерами, магазин») also its sizes, shop link, shop and
+        prices. Prices go over only while this order is `new` with nothing
+        charged; after «Выкуп» a price change moves money and is not done here."""
+        require_admin(actor)
+        source = self.get_order(actor, source_id)
+        target = self.get_order(actor, order_id)
+        fields: dict[str, Any] = {
+            "brand": source.brand,
+            "model": source.model,
+            "photo_url": source.photo_url,
+            "thumbnail_url": source.thumbnail_url,
+        }
+        if source.category:
+            fields["category"] = source.category
+        if everything:
+            extra = {
+                "size": source.size,
+                "size_kr": source.size_kr,
+                "source_url": source.source_url,
+                "shop": source.shop,
+            }
+            if target.status is OrderStatus.NEW and not target.is_charged:
+                extra.update(purchase_price=source.purchase_price, client_price=source.client_price)
+            # An empty field of the earlier order does not wipe what this one has.
+            fields.update({k: v for k, v in extra.items() if v not in (None, "")})
+        return self.update_details(actor, target.id, OrderUpdate(**fields))
+
     def get_orders(self, actor: Actor, order_ids: Sequence[str]) -> dict[str, Order]:
         """Existing orders among `order_ids` (missing ones are left out)."""
         ids = list(dict.fromkeys(normalize_order_id(i) for i in order_ids))

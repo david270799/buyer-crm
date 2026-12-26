@@ -605,3 +605,50 @@ def test_back_to_bought_drops_the_warehouse_photos(db, services, admin):
     assert order["arrival_check"] is None and order["review_ko"] is None
     [log] = [d for _, d in db.scan("audit_logs") if d.get("action") == "order.status"]
     assert log["before"]["arrival_photo_url"] == "/media/a.webp"  # kept in the log
+
+
+def test_take_from_earlier_order_basic_or_everything(db, services, admin):
+    from crm.services.order_service import NewOrder
+
+    earlier = services.orders.create_order(
+        admin,
+        NewOrder(
+            brand="Nike",
+            model="Dunk Low",
+            size="42",
+            size_kr="270",
+            source_url="https://shop.example/dunk",
+            photo_url="/media/good.webp",
+        ),
+    )
+    services.orders.buy(admin, earlier.id, 100_000, 120_000, shop="Musinsa")
+    before = balance(db)
+
+    # «Нет»: only the photo and the name.
+    basic = services.orders.create_order(admin, NewOrder(brand="nike", size="40"))
+    basic = services.orders.take_from(admin, basic.id, earlier.id)
+    assert (basic.model, basic.photo_url, basic.size) == ("Dunk Low", "/media/good.webp", "40")
+    assert basic.client_price is None and basic.shop is None
+
+    # «Да»: also sizes, prices, the shop and its link — still a new order, nothing charged.
+    full = services.orders.create_order(admin, NewOrder(brand="nike"))
+    full = services.orders.take_from(admin, full.id, earlier.id, everything=True)
+    assert (full.size, full.size_kr, full.shop) == ("42", "270", "Musinsa")
+    assert (full.purchase_price, full.client_price) == (100_000, 120_000)
+    assert full.source_url == "https://shop.example/dunk"
+    assert full.status.value == "new" and not full.is_charged
+    assert balance(db) == before
+
+    # An empty field of the earlier order does not wipe this order's own value.
+    plain = services.orders.create_order(admin, NewOrder(brand="Nike", model="Dunk Low"))
+    linked = services.orders.create_order(
+        admin, NewOrder(brand="nike", source_url="https://shop.example/mine")
+    )
+    linked = services.orders.take_from(admin, linked.id, plain.id, everything=True)
+    assert linked.source_url == "https://shop.example/mine"
+
+    # A bought order keeps its prices (changing them would move money).
+    bought = services.orders.create_order(admin, NewOrder(brand="nike"))
+    services.orders.buy(admin, bought.id, 50_000, 70_000)
+    bought = services.orders.take_from(admin, bought.id, earlier.id, everything=True)
+    assert (bought.client_price, bought.size) == (70_000, "42")

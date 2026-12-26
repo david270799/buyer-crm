@@ -15,7 +15,7 @@ import { createPortal } from "react-dom";
 import { useSettings } from "../api/hooks";
 import { formatAmountInput, formatUsdInput, krw, parseAmount, parseUsd, usdToKrw } from "../lib/format";
 import { motionAllowed } from "../lib/skin";
-import { canTelegramConfirm, haptic, holdClosing, telegramConfirm } from "../telegram";
+import { canTelegramConfirm, haptic, holdClosing, telegramAsk, telegramConfirm } from "../telegram";
 
 // --- states -----------------------------------------------------------------
 
@@ -167,6 +167,8 @@ export function Confirm({
   busy,
   onConfirm,
   onClose,
+  declineLabel,
+  onDecline,
 }: {
   title: string;
   children?: ReactNode;
@@ -176,6 +178,9 @@ export function Confirm({
   busy?: boolean;
   onConfirm: () => void;
   onClose: () => void;
+  /** A real «Нет» answer (not just closing): its button replaces «Отмена». */
+  declineLabel?: string;
+  onDecline?: () => void;
 }) {
   const native = Boolean(text) && canTelegramConfirm();
   const asked = useRef(false);
@@ -183,6 +188,12 @@ export function Confirm({
   useEffect(() => {
     if (!native || asked.current) return;
     asked.current = true;
+    if (onDecline) {
+      telegramAsk({ title, message: text!, yes: confirmLabel, no: declineLabel ?? "Нет" }).then((answer) =>
+        answer === "yes" ? onConfirm() : answer === "no" ? onDecline() : onClose(),
+      );
+      return;
+    }
     telegramConfirm({ title, message: text!, action: confirmLabel, danger }).then((yes) => (yes ? onConfirm() : onClose()));
     // Asked once per opening.
       }, [native]);
@@ -198,8 +209,8 @@ export function Confirm({
       onClose={onClose}
       footer={
         <>
-          <button className="btn ghost" onClick={onClose} disabled={busy}>
-            Отмена
+          <button className="btn ghost" onClick={onDecline ?? onClose} disabled={busy}>
+            {onDecline ? (declineLabel ?? "Нет") : "Отмена"}
           </button>
           <button className={`btn ${danger ? "danger" : "primary"}`} onClick={onConfirm} disabled={busy}>
             {busy ? "Подождите…" : confirmLabel}

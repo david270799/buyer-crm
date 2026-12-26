@@ -410,6 +410,30 @@ export function telegramConfirm(params: { title: string; message: string; action
   });
 }
 
+/** Telegram's dialog with two answers (26.12.2026: «Да» / «Нет»); null when
+ * closed without an answer. */
+export function telegramAsk(params: { title: string; message: string; yes: string; no: string }): Promise<"yes" | "no" | null> {
+  const app = webApp();
+  if (!app?.showPopup) return Promise.resolve(null);
+  return new Promise((resolve) => {
+    try {
+      app.showPopup!(
+        {
+          title: cut(params.title, 64),
+          message: cut(params.message, 256),
+          buttons: [
+            { id: "no", type: "default", text: cut(params.no, 64) },
+            { id: "yes", type: "default", text: cut(params.yes, 64) },
+          ],
+        },
+        (id) => resolve(id === "yes" ? "yes" : id === "no" ? "no" : null),
+      );
+    } catch {
+      resolve(null);
+    }
+  });
+}
+
 /** While a form has unsaved changes Telegram asks before closing the Mini App
  * (swipe down or «×»). Several open forms each hold it; the question goes
  * away when the last one is saved or closed. Returns the release. */
