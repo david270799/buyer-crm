@@ -268,6 +268,13 @@ class ShipmentIn(BaseModel):
     thumbnail_url: str | None = None
     photos: list[PhotoIn] | None = None
     watch_count: int | None = Field(default=None, ge=0, le=50)
+    # «В долг»: the cargo company is paid later (admin only).
+    cargo_credit: bool | None = None
+    cargo_debt_krw: int | None = Field(default=None, ge=0)
+
+
+class CargoPaidIn(BaseModel):
+    shipment_ids: list[str] = Field(min_length=1, max_length=200)
 
 
 class LinkIn(BaseModel):
@@ -294,6 +301,8 @@ class ShipmentPatchIn(BaseModel):
     thumbnail_url: str | None = None
     photos: list[PhotoIn] | None = None
     watch_count: int | None = Field(default=None, ge=0, le=50)
+    cargo_credit: bool = False
+    cargo_debt_krw: int | None = Field(default=None, ge=0)
 
 
 class MoneyIn(BaseModel):
@@ -787,6 +796,8 @@ def create_app(services: Services, config: ApiConfig, lifespan=None) -> FastAPI:
             thumbnail_url=body.thumbnail_url,
             photos=[p.model_dump() for p in body.photos] if body.photos is not None else None,
             watch_count=body.watch_count,
+            cargo_credit=body.cargo_credit,
+            cargo_debt_krw=body.cargo_debt_krw,
         )
         result = services.shipments.ship_orders(
             p.actor, body.order_ids, body.tracking_code or None, details
@@ -801,6 +812,19 @@ def create_app(services: Services, config: ApiConfig, lifespan=None) -> FastAPI:
             "change": change_json(result.shipping_change),
             "watch_change": change_json(result.watch_change),
         }
+
+    @app.get("/api/cargo-debt")
+    def cargo_debt(p: Admin) -> dict[str, Any]:
+        """What the admin owes the cargo company (shipments sent «в долг»)."""
+        owed = services.shipments.cargo_debts(p.actor)
+        return {
+            "total_krw": sum(s.cargo_owed_krw for s in owed),
+            "items": [shipment_view(s, p.role) for s in owed],
+        }
+
+    @app.post("/api/cargo-debt/paid")
+    def cargo_debt_paid(body: CargoPaidIn, p: Admin) -> dict[str, Any]:
+        return {"paid": services.shipments.pay_cargo_debts(p.actor, body.shipment_ids)}
 
     @app.patch("/api/shipments/{reference}")
     def patch_shipment(reference: str, body: ShipmentPatchIn, p: Admin) -> dict[str, Any]:

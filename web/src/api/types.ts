@@ -125,6 +125,12 @@ export interface Shipment {
   watch_price_usd?: number | null;
   /** The rate fixed when the watches were first charged. */
   watch_krw_per_usd?: number | null;
+  /** «В долг»: the cargo company is not paid yet, and how much. */
+  cargo_owed?: boolean;
+  cargo_owed_krw?: number;
+  /** The debt when it differs from the shipping cost. */
+  cargo_debt_krw?: number | null;
+  cargo_paid_at?: string | null;
 }
 
 export type LedgerType =

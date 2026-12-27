@@ -336,7 +336,24 @@ export interface ShipmentInput {
   thumbnail_url?: string | null;
   photos?: { photo_url: string; thumbnail_url: string | null }[];
   watch_count?: number;
+  cargo_credit?: boolean;
+  cargo_debt_krw?: number | null;
 }
+
+/** What the admin owes the cargo company (the owner, 27.12.2026). */
+export const useCargoDebt = () =>
+  useQuery({
+    queryKey: ["cargo-debt"],
+    queryFn: () => get<{ total_krw: number; items: Shipment[] }>("/api/cargo-debt"),
+  });
+
+export const usePayCargoDebt = () => {
+  const refresh = useInvalidateAll();
+  return useMutation({
+    mutationFn: (shipment_ids: string[]) => post<{ paid: string[] }>("/api/cargo-debt/paid", { shipment_ids }),
+    onSuccess: refresh,
+  });
+};
 
 export const useCreateShipment = () => {
   const refresh = useInvalidateAll();

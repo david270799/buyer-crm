@@ -3940,3 +3940,43 @@ button.photo-tile {
   letter-spacing: 0;
   white-space: nowrap;
 }
+
+/* «Долг карго» (27.12.2026). */
+.debt-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  margin-bottom: 12px;
+  padding: 14px 16px;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.debt-bar .grow {
+  display: flex;
+  flex-direction: column;
+}
+
+.debt-list {
+  max-height: 40vh;
+  overflow-y: auto;
+}
+
+.debt-list .list-item {
+  padding-left: 0;
+  padding-right: 0;
+}
+
+.badge.debt {
+  background: var(--warning-soft);
+  color: var(--warning);
+}
+
+.debt-field {
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}

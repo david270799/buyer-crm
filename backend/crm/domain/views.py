@@ -88,6 +88,10 @@ def shipment_view(shipment: Shipment, role: Role) -> dict[str, Any]:
     if role is Role.ADMIN:
         view["shipping_charged_krw"] = shipment.shipping_charged_krw
         view["watch_charged_krw"] = shipment.watch_charged_krw
+        view["cargo_owed"] = shipment.cargo_owed
+        view["cargo_owed_krw"] = shipment.cargo_owed_krw
+        view["cargo_debt_krw"] = shipment.cargo_debt_krw
+        view["cargo_paid_at"] = shipment.cargo_paid_at
         view["watch_price_usd"] = shipment.watch_price_usd
         view["watch_krw_per_usd"] = (
             float(shipment.watch_krw_per_usd) if shipment.watch_krw_per_usd else None

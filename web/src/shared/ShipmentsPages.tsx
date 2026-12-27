@@ -49,6 +49,7 @@ export function ShipmentsPage({ detail = plainDetail, newButton }: { detail?: De
               </div>
               <div className="stack" style={{ gap: 4, alignItems: "flex-end" }}>
                 <ShipmentStatus delivered={s.delivered} />
+                {s.cargo_owed && <span className="badge debt">В долг</span>}
                 {shipmentTotal(s) ? <div className="amount small muted">{krw(shipmentTotal(s))}</div> : null}
               </div>
               {/* A full-width button under a shipment in transit (the owner, 22.10.2026). */}
@@ -166,6 +167,18 @@ export function ShipmentDetailsPage({
               <dd>{shipment.weight_kg ? `${shipment.weight_kg} кг` : "—"}</dd>
               <dt>Доставка</dt>
               <dd>{krw(shipment.shipping_cost_krw)}</dd>
+              {shipment.cargo_owed && (
+                <>
+                  <dt>Долг карго</dt>
+                  <dd className="num">{shipment.cargo_owed_krw ? krw(shipment.cargo_owed_krw) : "без суммы"}</dd>
+                </>
+              )}
+              {!shipment.cargo_owed && shipment.cargo_paid_at && (
+                <>
+                  <dt>Долг карго</dt>
+                  <dd>оплачен {date(shipment.cargo_paid_at)}</dd>
+                </>
+              )}
               {shipment.watch_count ? (
                 <>
                   <dt>Часы ⌚</dt>

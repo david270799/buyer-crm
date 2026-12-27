@@ -723,6 +723,10 @@ interface ShipmentFormValue {
   comment: string;
   photos: PhotoValue[];
   watch_count: number;
+  /** «В долг»: the cargo company is paid later. */
+  cargo_credit: boolean;
+  /** null — the same as the shipping cost. */
+  cargo_debt_krw: number | null;
 }
 
 const WATCH_PRICE_USD = 15; // $10 → $15 (the owner, 28.11.2026)
@@ -824,6 +828,26 @@ function ShipmentFields({
         <MoneyInput value={value.shipping_cost_krw} onChange={(v) => set("shipping_cost_krw", v)} />
       </Field>
       <WatchesField count={value.watch_count} onChange={(n) => set("watch_count", n)} rate={rate} price={watchPrice} />
+      <div className="full stack debt-field" style={{ gap: 10 }}>
+        <Switch
+          label="В долг"
+          hint="Карго отправил за свой счёт. Клиент не видит"
+          checked={value.cargo_credit}
+          onChange={(on) => set("cargo_credit", on)}
+        />
+        {value.cargo_credit && (
+          <Field
+            label="Сумма долга карго"
+            hint={value.watch_count ? "Пусто — как стоимость доставки, без часов" : "Пусто — как стоимость доставки"}
+          >
+            <MoneyInput
+              value={value.cargo_debt_krw}
+              onChange={(v) => set("cargo_debt_krw", v)}
+              placeholder={value.shipping_cost_krw ? value.shipping_cost_krw.toLocaleString("en-US") : undefined}
+            />
+          </Field>
+        )}
+      </div>
       <Field label="Дата отправки">
         <input className="input" type="date" value={value.shipment_date} onChange={(e) => set("shipment_date", e.target.value)} />
       </Field>
@@ -1090,6 +1114,8 @@ export function ShipmentSheet({ ids, onClose, onDone }: { ids: string[]; onClose
     comment: "",
     photos: [],
     watch_count: 0,
+    cargo_credit: false,
+    cargo_debt_krw: null,
   });
   const weight = parseWeight(form.weight_kg);
   const rate = useSettings().data?.krw_per_usd ?? null;
@@ -1119,6 +1145,8 @@ export function ShipmentSheet({ ids, onClose, onDone }: { ids: string[]; onClose
                   comment: form.comment.trim() || null,
                   photos: photoList(form.photos),
                   watch_count: form.watch_count,
+                  // Only when ticked: adding orders to an old shipment keeps its own mark.
+                  ...(form.cargo_credit ? { cargo_credit: true, cargo_debt_krw: form.cargo_debt_krw } : {}),
                 },
                 {
                   onSuccess: (r) => {
@@ -1162,6 +1190,8 @@ export function ShipmentEditSheet({ shipment, onClose }: { shipment: Shipment; o
     comment: shipment.comment ?? "",
     photos: shipmentPhotos(shipment),
     watch_count: shipment.watch_count ?? 0,
+    cargo_credit: Boolean(shipment.cargo_owed),
+    cargo_debt_krw: shipment.cargo_owed ? (shipment.cargo_debt_krw ?? null) : null,
   });
   const weight = parseWeight(form.weight_kg);
   const charged = shipment.shipping_charged_krw ?? 0;
@@ -1197,6 +1227,9 @@ export function ShipmentEditSheet({ shipment, onClose }: { shipment: Shipment; o
                   comment: form.comment.trim() || null,
                   photos: photoList(form.photos),
                   watch_count: form.watch_count,
+                  // Only a change: a debt already paid must not come back by itself.
+                  ...(form.cargo_credit !== Boolean(shipment.cargo_owed) ? { cargo_credit: form.cargo_credit } : {}),
+                  ...(form.cargo_credit ? { cargo_debt_krw: form.cargo_debt_krw } : {}),
                 },
                 {
                   onSuccess: (r) => {

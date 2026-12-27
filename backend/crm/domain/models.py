@@ -229,6 +229,23 @@ class Shipment:
     watch_krw_per_usd: Decimal | None = None
     watch_charged_krw: int = 0
     watch_charge_seq: int = 0
+    # «В долг» (the owner, 27.12.2026): the cargo company sent it at its own
+    # expense; the admin pays later. Admin only, never touches the client's balance.
+    cargo_credit: bool = False
+    cargo_debt_krw: int | None = None  # None = the shipping cost
+    cargo_paid_at: datetime | None = None
+
+    @property
+    def cargo_owed(self) -> bool:
+        return self.cargo_credit and self.cargo_paid_at is None
+
+    @property
+    def cargo_owed_krw(self) -> int:
+        """What is still owed to the cargo company for this parcel."""
+        if not self.cargo_owed:
+            return 0
+        amount = self.cargo_debt_krw if self.cargo_debt_krw is not None else self.shipping_cost_krw
+        return amount or 0
 
     @classmethod
     def from_doc(cls, doc_id: str, data: Doc) -> "Shipment":
@@ -261,6 +278,9 @@ class Shipment:
             created_by=_str_or_none(data.get("created_by")),
             shipping_charged_krw=to_int_amount(data.get("shipping_charged_krw")) or 0,
             shipping_charge_seq=_int_or_none(data.get("shipping_charge_seq")) or 0,
+            cargo_credit=data.get("cargo_credit") is True,
+            cargo_debt_krw=to_int_amount(data.get("cargo_debt_krw")),
+            cargo_paid_at=_dt(data.get("cargo_paid_at")),
             thumbnail_url=_str_or_none(data.get("thumbnail_url")),
             updated_at=_dt(data.get("updated_at")),
             photos=photos,

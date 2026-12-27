@@ -253,3 +253,61 @@ export async function balancePicture(balance: Balance, items: LedgerItem[]): Pro
   });
   return toBlob(canvas);
 }
+
+/** «Долг карго» (the owner, 27.12.2026): sent to the cargo company to check.
+ * Each shipment sent «в долг»: box photo, tracking code, date, amount; the total
+ * on top. Nothing about the client, orders or prices. */
+export async function cargoDebtPicture(shipments: Shipment[]): Promise<Blob> {
+  await document.fonts?.ready;
+  const rowH = 172;
+  const photos = await Promise.all(shipments.map((s) => loadImage(s.thumbnail_url ?? s.photo_url)));
+  const [canvas, ctx] = canvasOf(PAD + 250 + 30 + shipments.length * rowH + PAD);
+  const total = shipments.reduce((sum, s) => sum + (s.cargo_owed_krw ?? 0), 0);
+
+  let y = PAD;
+  roundRect(ctx, PAD, y, W - 2 * PAD, 230, 32);
+  ctx.fillStyle = "#1f2a3a";
+  ctx.fill();
+  ctx.fillStyle = "#b9c5d6";
+  ctx.font = font(32);
+  ctx.fillText(`Долг карго · ${longDate(new Date().toISOString())}`, PAD + 40, y + 32);
+  ctx.fillStyle = "#ffffff";
+  ctx.font = font(80, 700);
+  ctx.fillText(krw(total), PAD + 40, y + 80);
+  ctx.fillStyle = "#b9c5d6";
+  ctx.font = font(30);
+  ctx.fillText(`Отправок: ${shipments.length}`, PAD + 40, y + 178);
+  y += 280;
+
+  shipments.forEach((shipment, i) => {
+    const size = 140;
+    const photo = photos[i];
+    ctx.save();
+    roundRect(ctx, PAD, y, size, size, 18);
+    ctx.fillStyle = TILE_BG;
+    ctx.fill();
+    ctx.clip();
+    if (photo) drawImage(ctx, photo, PAD, y, size, size, "cover");
+    ctx.restore();
+
+    const amount = shipment.cargo_owed_krw ? krw(shipment.cargo_owed_krw) : "без суммы";
+    ctx.fillStyle = shipment.cargo_owed_krw ? INK : MUTED;
+    ctx.font = font(40, 700);
+    const amountW = ctx.measureText(amount).width;
+    ctx.fillText(amount, W - PAD - amountW, y + 48);
+
+    const x = PAD + size + 28;
+    const max = W - PAD - amountW - 28 - x;
+    ctx.fillStyle = INK;
+    ctx.font = font(38, 700);
+    ctx.fillText(ellipsis(ctx, shipment.tracking_code ?? `Отправка #${shipment.shipment_number}`, max), x, y + 22);
+    ctx.fillStyle = MUTED;
+    ctx.font = font(30);
+    const about = [longDate(shipment.shipment_date ?? shipment.created_at), shipment.weight_kg ? `${shipment.weight_kg} кг` : ""];
+    ctx.fillText(ellipsis(ctx, about.filter(Boolean).join(" · "), max), x, y + 80);
+    y += rowH;
+    ctx.fillStyle = "#eef0f3";
+    ctx.fillRect(PAD, y - 17, W - 2 * PAD, 2);
+  });
+  return toBlob(canvas);
+}

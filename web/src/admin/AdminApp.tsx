@@ -13,8 +13,8 @@ import { useState } from "react";
 import { Link, Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 
 import { setClientPreview } from "../api/client";
-import { ShareButton, useShare } from "../components/ShareButton";
-import { balancePicture, shipmentPicture, sinceLastDeposit } from "../lib/shareCard";
+import { useShare } from "../components/ShareButton";
+import { balancePicture, sinceLastDeposit } from "../lib/shareCard";
 import { AppearanceSettings } from "../shared/AppearanceSettings";
 import { HomeScreenTile } from "../shared/HomeScreenTile";
 import { useCreateOrder, useTransactions, useOverview, useSetNotifications, useSetRate, useSettings } from "../api/hooks";
@@ -32,6 +32,7 @@ import { EditButton, ShipmentDetailsPage, ShipmentRoute, ShipmentsPage } from ".
 import { OrderAdminPanel } from "./OrderAdminPanel";
 import { DeskDashboard } from "./DeskDashboard";
 import { AdminOrdersPage, ProblemBanner } from "./OrdersPage";
+import { CargoDebtBar, ShipmentShareButton } from "./CargoDebt";
 import { PinSettings } from "./pin";
 import { UpdateTile } from "./UpdateTile";
 import { AppLogoutTile } from "./AppLogoutTile";
@@ -278,6 +279,7 @@ function AdminShipmentsPage({ route }: { route?: boolean }) {
   );
   return (
     <>
+      {(wide || !route) && <CargoDebtBar />}
       {route ? (
         <ShipmentRoute detail={adminShipment} newButton={newButton} />
       ) : (
@@ -495,7 +497,7 @@ function AdminShipmentDetails({ id }: { id: string }) {
             <ShipmentSplitButton shipment={shipment} orders={orders} />
             <ShipmentDeliveredButton orders={orders} />
             <EditButton onClick={() => setEditing(shipment)} />
-            <ShareButton make={() => shipmentPicture(shipment, orders)} name={`${shipment.tracking_code ?? shipment.id}.png`} />
+            <ShipmentShareButton shipment={shipment} orders={orders} />
           </div>
         )}
       />

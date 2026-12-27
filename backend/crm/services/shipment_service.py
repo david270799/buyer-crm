@@ -68,6 +68,8 @@ class ShipmentDetails:
     # photo_url / thumbnail_url (lists, bot and older code use those).
     photos: list[dict[str, Any]] | None = None
     watch_count: int | None = None
+    cargo_credit: bool | None = None
+    cargo_debt_krw: int | None = None
 
 
 @dataclass
@@ -84,6 +86,8 @@ class ShipmentUpdate:
     thumbnail_url: str | None = UNSET
     photos: list[dict[str, Any]] | None = UNSET
     watch_count: int | None = UNSET
+    cargo_credit: bool = UNSET
+    cargo_debt_krw: int | None = UNSET
 
     def provided(self) -> dict[str, Any]:
         return provided_fields(self)
@@ -165,15 +169,18 @@ def _validate_fields(values: dict[str, Any]) -> dict[str, Any]:
             if value is not None and not (0 < float(value) <= _MAX_WEIGHT_KG):
                 raise ValidationError(f"Вес должен быть больше 0 и не больше {_MAX_WEIGHT_KG} кг.")
             cleaned[name] = float(value) if value is not None else None
-        elif name == "shipping_cost_krw":
+        elif name in ("shipping_cost_krw", "cargo_debt_krw"):
             if value is not None and (
                 isinstance(value, bool)
                 or not isinstance(value, int)
                 or value < 0
                 or value > MAX_AMOUNT_KRW
             ):
-                raise ValidationError("Стоимость доставки должна быть целой суммой в вонах ≥ 0.")
+                what = "Стоимость доставки" if name == "shipping_cost_krw" else "Сумма долга карго"
+                raise ValidationError(f"{what} должна быть целой суммой в вонах ≥ 0.")
             cleaned[name] = value
+        elif name == "cargo_credit":
+            cleaned[name] = None if value is None else bool(value)
         elif name == "tracking_code":
             cleaned[name] = normalize_tracking_code(value) if value else None
         elif name == "box_number":
@@ -198,6 +205,8 @@ def _validate_fields(values: dict[str, Any]) -> dict[str, Any]:
             cleaned[name] = value
         else:  # pragma: no cover - programming error
             raise ValueError(f"Unknown shipment field {name}")
+    if cleaned.get("cargo_credit"):
+        cleaned["cargo_paid_at"] = None  # marked «в долг» (again): owed until paid
     if cleaned.get("photos") is not None:
         first = cleaned["photos"][0] if cleaned["photos"] else {}
         cleaned["photo_url"] = first.get("photo_url")
@@ -299,6 +308,47 @@ class ShipmentService:
             if found and all(o.status is OrderStatus.DELIVERED for o in found):
                 done.add(shipment.id)
         return done
+
+    # --- debt to the cargo company -------------------------------------------
+
+    def cargo_debts(self, actor: Actor) -> list[Shipment]:
+        """Shipments sent «в долг» and not paid back yet, oldest first."""
+        require_admin(actor)
+        owed = [s for s in self._shipments.on_credit(self._db) if s.cargo_owed]
+        return sorted(owed, key=lambda s: s.shipment_number or 0)
+
+    def pay_cargo_debts(self, actor: Actor, shipment_ids: Sequence[str]) -> list[str]:
+        """The admin paid the cargo company for these shipments (the ones seen on
+        the screen, so a debt added meanwhile stays). The client's balance and
+        the profit do not change. Repeating it changes nothing."""
+        require_admin(actor)
+        ids = list(dict.fromkeys(shipment_ids))
+        if not ids:
+            raise ValidationError("Не выбрано ни одной отправки.")
+
+        def fn(tx: Transaction) -> list[str]:
+            found = [self._shipments.get(tx, i) for i in ids]
+            owed = [s for s in found if s is not None and s.cargo_owed]
+            now = self._clock.now()
+            for shipment in owed:
+                self._shipments.update(
+                    tx,
+                    shipment.id,
+                    {"cargo_paid_at": now, "updated_at": now, "updated_by": actor.id},
+                )
+                self._auditor.record(
+                    tx,
+                    actor,
+                    now,
+                    action="shipment.cargo_paid",
+                    entity_type="shipment",
+                    entity_id=shipment.id,
+                    before={"cargo_owed_krw": shipment.cargo_owed_krw},
+                    after={"cargo_owed_krw": 0},
+                )
+            return [s.id for s in owed]
+
+        return self._db.run_transaction(fn)
 
     # --- split -----------------------------------------------------------------
 
@@ -555,6 +605,8 @@ class ShipmentService:
             else:
                 merged = list(dict.fromkeys([*target.order_ids, *added_ids]))
                 provided = {k: v for k, v in detail_fields.items() if v is not None}
+                if provided.get("cargo_credit"):
+                    provided["cargo_paid_at"] = None
                 self._shipments.update(
                     tx,
                     shipment_id,
@@ -918,6 +970,9 @@ def _shipment_doc(shipment: Shipment) -> dict[str, Any]:
         ),
         "watch_charged_krw": shipment.watch_charged_krw,
         "watch_charge_seq": shipment.watch_charge_seq,
+        "cargo_credit": shipment.cargo_credit,
+        "cargo_debt_krw": shipment.cargo_debt_krw,
+        "cargo_paid_at": shipment.cargo_paid_at,
     }
 
 

@@ -8,7 +8,10 @@ import { errorText, Sheet, useToast } from "./ui";
 /** «Поделиться»: first asks «Отправить в чат» or «Скачать» (the owner,
  * 23.10.2026), then builds the picture and hands it to Telegram or saves it.
  * `start()` opens the question; render `ui` next to the button. */
-export function useShare(make: () => Promise<Blob>, name: string): { start: () => void; busy: boolean; ui: ReactNode } {
+export function useShare(
+  make: () => Promise<Blob>,
+  name: string,
+): { start: () => void; run: (how: "send" | "download") => Promise<void>; busy: boolean; ui: ReactNode } {
   const toast = useToast();
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -49,7 +52,7 @@ export function useShare(make: () => Promise<Blob>, name: string): { start: () =
       <ShareLoading busy={busy} />
     </>
   );
-  return { start: () => !busy && setAsking(true), busy, ui };
+  return { start: () => !busy && setAsking(true), run, busy, ui };
 }
 
 /** Shown while the picture is drawn and handed on (takes a few seconds on a
@@ -64,17 +67,5 @@ function ShareLoading({ busy }: { busy: boolean }) {
       </div>
     </div>,
     document.body,
-  );
-}
-
-export function ShareButton({ make, name }: { make: () => Promise<Blob>; name: string }) {
-  const { start, busy, ui } = useShare(make, name);
-  return (
-    <>
-      <button type="button" className="btn small icon-only" onClick={start} disabled={busy} aria-label="Поделиться" title="Поделиться">
-        <Send size={16} />
-      </button>
-      {ui}
-    </>
   );
 }
