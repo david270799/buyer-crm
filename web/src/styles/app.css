@@ -3813,6 +3813,7 @@ button.photo-tile {
    ========================================================================== */
 
 .seg {
+  position: relative;
   display: flex;
   gap: 2px;
   padding: 3px;
@@ -3820,7 +3821,26 @@ button.photo-tile {
   background: var(--surface-2);
 }
 
+.seg-pill {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  left: 3px;
+  /* Equal parts, 2px between them. */
+  width: calc((100% - 6px - (var(--seg-count) - 1) * 2px) / var(--seg-count));
+  border-radius: calc(var(--radius-sm) - 3px);
+  background: var(--surface);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+  transform: translateX(calc(var(--seg-index) * (100% + 2px)));
+}
+:root:not([data-motion="off"]) .seg-pill { transition: transform 0.32s cubic-bezier(0.3, 1.2, 0.4, 1); }
+@media (prefers-reduced-motion: reduce) {
+  :root .seg-pill { transition: none !important; }
+}
+
 .seg button {
+  position: relative;
+  transition: color 0.2s ease;
   flex: 1 1 0;
   min-width: 0;
   min-height: 36px;
@@ -3839,10 +3859,8 @@ button.photo-tile {
 }
 
 .seg button.active {
-  background: var(--surface);
   color: var(--text);
   font-weight: 600;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
 }
 
 .seg button:disabled {
@@ -3902,12 +3920,15 @@ button.photo-tile {
 
 :root[data-skin="minimal"] .seg { padding: 0; gap: 0; border: 1px solid #0a0a0a; border-radius: 0; background: #ffffff; }
 :root[data-skin="minimal"] .seg button { border-radius: 0; }
-:root[data-skin="minimal"] .seg button.active { background: #0a0a0a; color: #ffffff; box-shadow: none; }
+:root[data-skin="minimal"] .seg-pill { top: 0; bottom: 0; left: 0; width: calc(100% / var(--seg-count)); border-radius: 0; background: #0a0a0a; box-shadow: none; transform: translateX(calc(var(--seg-index) * 100%)); }
+:root[data-skin="minimal"] .seg button.active { color: #ffffff; }
 :root[data-skin="minimal"] .set-tile { border: 1px solid #0a0a0a; border-radius: 0; }
 :root[data-skin="minimal"][data-theme="dark"] .seg { border-color: #ffffff; background: #000000; }
-:root[data-skin="minimal"][data-theme="dark"] .seg button.active { background: #ffffff; color: #000000; }
+:root[data-skin="minimal"][data-theme="dark"] .seg-pill { background: #ffffff; }
+:root[data-skin="minimal"][data-theme="dark"] .seg button.active { color: #000000; }
 :root[data-skin="minimal"][data-theme="dark"] .set-tile { border-color: #ffffff; background: #000000; }
-:root[data-skin="sport"] .seg button.active { background: #111111; color: #d7ff3a; }
+:root[data-skin="sport"] .seg-pill { background: #111111; }
+:root[data-skin="sport"] .seg button.active { color: #d7ff3a; }
 :root[data-skin="sport"] .set-tile { border: 0; }
 
 @media (min-width: 960px) {

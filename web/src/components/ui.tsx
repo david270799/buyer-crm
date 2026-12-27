@@ -1,5 +1,6 @@
 import { AlertCircle, Check, Inbox, type LucideIcon, MoreHorizontal, RefreshCw, X } from "lucide-react";
 import {
+  type CSSProperties,
   createContext,
   type ReactNode,
   useCallback,
@@ -357,7 +358,14 @@ export function Seg<T extends string>({
   label?: string;
 }) {
   return (
-    <div className="seg" role="radiogroup" aria-label={label}>
+    <div
+      className="seg"
+      role="radiogroup"
+      aria-label={label}
+      style={{ "--seg-count": options.length, "--seg-index": Math.max(0, options.findIndex((o) => o.value === value)) } as CSSProperties}
+    >
+      {/* The block slides between the choices, like the capsule of the bottom menu (27.12.2026). */}
+      <span className="seg-pill" aria-hidden="true" />
       {options.map((o) => (
         <button
           key={o.value}
