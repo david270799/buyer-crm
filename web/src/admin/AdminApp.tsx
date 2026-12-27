@@ -30,6 +30,7 @@ import { NotificationsPage } from "../shared/NotificationsPage";
 import { OrderDetailsPage } from "../shared/OrderDetailsPage";
 import { EditButton, ShipmentDetailsPage, ShipmentRoute, ShipmentsPage } from "../shared/ShipmentsPages";
 import { OrderAdminPanel } from "./OrderAdminPanel";
+import { OrderPhone } from "./OrderPhone";
 import { DeskDashboard } from "./DeskDashboard";
 import { AdminOrdersPage, ProblemBanner } from "./OrdersPage";
 import { CargoDebtBar, ShipmentShareButton } from "./CargoDebt";
@@ -520,7 +521,7 @@ export function AdminApp({ onLeaveDemo }: { onLeaveDemo?: () => void }) {
         <Route path="/" element={<Dashboard />} />
         <Route path="/orders" element={<AdminOrdersPage />} />
         <Route path="/orders/new" element={<NewOrderPage />} />
-        <Route path="/orders/:id" element={<OrderDetailsPage adminPanel={(order) => <OrderAdminPanel order={order} />} />} />
+        <Route path="/orders/:id" element={<OrderDetailsPage adminPanel={(order) => <OrderAdminPanel order={order} />} phone={(...data) => <OrderPhone {...{ order: data[0], shipment: data[1], history: data[2] }} />} />} />
         <Route path="/shipments" element={<AdminShipmentsPage />} />
         <Route path="/shipments/:id" element={<AdminShipmentsPage route />} />
         <Route path="/finance" element={<FinancePage />} />

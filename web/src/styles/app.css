@@ -4001,3 +4001,76 @@ button.photo-tile {
   border: 1px solid var(--border);
   border-radius: var(--radius);
 }
+
+/* The admin's order page on a phone (27.12.2026), admin/OrderPhone.tsx. */
+.order-phone { display: grid; gap: 12px; }
+.order-phone > * { min-width: 0; }
+.order-phone .cut { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hero { position: relative; min-height: 132px; }
+.hero-photo { position: absolute; left: 0; top: 0; width: 132px; height: 132px; overflow: hidden; border-radius: var(--radius-lg); background: var(--surface-2); }
+.hero-strip { display: flex; width: 100%; height: 100%; overflow-x: auto; scrollbar-width: none; }
+.hero-photo.big .hero-strip { scroll-snap-type: x mandatory; }
+.hero-photo:not(.big) .hero-strip { overflow-x: hidden; }
+.hero-strip::-webkit-scrollbar { display: none; }
+.hero-strip .photo-button { position: relative; flex: 0 0 100%; scroll-snap-align: center; }
+.hero-photo:not(.big) .photo-button { cursor: pointer; }
+.hero-photo .photo-dots { position: absolute; left: 0; right: 0; bottom: 8px; margin: 0; }
+.hero-photo.big .photo-dots { bottom: 14px; }
+.hero-text {
+  position: absolute;
+  right: 0;
+  display: grid;
+  grid-template: "id id" auto "name name" auto "size status" auto "price price" auto / auto 1fr;
+  column-gap: 8px;
+  align-items: center;
+  justify-items: start;
+}
+.hero-text h1 { grid-area: name; margin: 2px 0 5px; font-size: 19px; line-height: 1.2; text-transform: none; letter-spacing: -0.01em; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.hero-id, .hero-size { color: var(--text-2); font-size: 14px; }
+.hero-id { grid-area: id; }
+.hero-size { grid-area: size; }
+.hero-status { grid-area: status; }
+.hero-price { grid-area: price; margin-top: 7px; font-size: 23px; line-height: 1.2; letter-spacing: -0.01em; white-space: nowrap; }
+.hero-text.under { grid-template: "name name price" auto "id size status" auto / auto 1fr auto; column-gap: 5px; row-gap: 4px; }
+.hero-text.under h1 { display: block; max-width: 100%; margin: 0; white-space: nowrap; text-overflow: ellipsis; }
+.hero-text.under .hero-id, .hero-text.under .hero-size { white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.hero-text.under .hero-size::before { content: "· "; }
+.hero-text.under .hero-price { justify-self: end; margin: 0; font-size: 21px; }
+.hero-text.under .hero-status { justify-self: end; }
+
+.action-bar {
+  position: fixed;
+  left: 14px;
+  right: 14px;
+  bottom: calc(var(--nav-height) + var(--nav-gap) + var(--safe-bottom) + 8px);
+  z-index: 29;
+  display: flex;
+  gap: 8px;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  background: var(--surface);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.14);
+}
+.action-bar .btn { min-height: 48px; border-radius: 13px; font-size: 15px; }
+.action-bar .btn.icon-only { display: grid; place-items: center; width: 48px; padding: 0; line-height: 0; }
+.action-bar .grow { min-width: 0; }
+.action-bar .btn { padding-inline: 14px; }
+.action-bar .btn svg { flex: none; }
+.action-bar.with-note { flex-wrap: wrap; }
+.action-bar.with-note > .small { width: 100%; text-align: center; }
+/* Typing: the keyboard leaves no room for bars (useKeyboardOpen). */
+:root[data-keyboard] .action-bar, :root[data-keyboard] .tabbar { display: none; }
+.order-phone .kv { margin: 0; }
+.action-space { height: 72px; }
+.more-pop.up { top: auto; bottom: calc(100% + 16px); right: -8px; min-width: 240px; }
+
+.fold { overflow: hidden; }
+.fold-head { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 50px; padding: 0 16px; border: 0; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.fold-head b { font-weight: 600; }
+.fold-head span { flex: 1; min-width: 0; text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fold-head svg { flex: none; margin-left: auto; color: var(--text-3); transition: transform 0.2s ease; }
+.fold-head span + svg { margin-left: 0; }
+.fold-head[aria-expanded="true"] svg { transform: rotate(180deg); }
+.fold-body { padding: 0 16px 14px; }
+.fold-body > .list { margin: 0 -16px; }

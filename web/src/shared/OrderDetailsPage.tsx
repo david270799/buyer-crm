@@ -3,8 +3,8 @@ import { type ReactNode, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 
 import { useOrder } from "../api/hooks";
-import type { Order, Shipment } from "../api/types";
-import { PageHead } from "../components/Layout";
+import type { CrmEvent, Order, Shipment } from "../api/types";
+import { PageHead, useWide } from "../components/Layout";
 import { OrderHistory } from "../components/events";
 import { Photo } from "../components/orders";
 import { Lightbox } from "../components/PhotoCarousel";
@@ -32,12 +32,10 @@ export function CopyText({ text }: { text: string }) {
 
 /** The order photo; a tap opens it full screen (pinch to zoom). When the
  * warehouse photo exists, a swipe shows it next — admin and client (owner, 16–17.10). */
-function OrderPhoto({ order }: { order: Order }) {
-  const [open, setOpen] = useState<number | null>(null);
-  const [index, setIndex] = useState(0);
+export function orderSlides(order: Order): { photo_url: string; thumbnail_url: string | null; label: string }[] {
   const main = order.photo_url ?? order.thumbnail_url;
   const arrival = order.arrival_photo_url ?? order.arrival_thumbnail_url;
-  const slides = [
+  return [
     main ? { photo_url: main, thumbnail_url: order.thumbnail_url ?? null, label: "Фото заказа" } : null,
     arrival ? { photo_url: arrival, thumbnail_url: order.arrival_thumbnail_url ?? null, label: "Пришло на склад" } : null,
     ...(order.arrival_photos ?? []).map((p) => ({
@@ -46,6 +44,13 @@ function OrderPhoto({ order }: { order: Order }) {
       label: "Пришло на склад",
     })),
   ].filter((s): s is { photo_url: string; thumbnail_url: string | null; label: string } => s !== null);
+}
+
+function OrderPhoto({ order }: { order: Order }) {
+  const [open, setOpen] = useState<number | null>(null);
+  const [index, setIndex] = useState(0);
+  const main = order.photo_url ?? order.thumbnail_url;
+  const slides = orderSlides(order);
   if (slides.length < 2) {
     return (
       <>
@@ -101,7 +106,7 @@ export function ShipmentLink({ shipment }: { shipment: Shipment }) {
   );
 }
 
-function Timestamps({ order }: { order: Order }) {
+export function Timestamps({ order }: { order: Order }) {
   const rows: [string, string][] = [
     ["created_at", "Создан"],
     ["bought_at", "Выкуплен"],
@@ -125,12 +130,21 @@ function Timestamps({ order }: { order: Order }) {
 }
 
 /** Order screen for both roles; `adminPanel` adds prices, edits and actions. */
-export function OrderDetailsPage({ adminPanel }: { adminPanel?: (order: Order) => ReactNode }) {
+export function OrderDetailsPage({
+  adminPanel,
+  phone,
+}: {
+  adminPanel?: (order: Order) => ReactNode;
+  /** The admin's own layout on a phone (the owner, 27.12.2026). */
+  phone?: (order: Order, shipment: Shipment | null, history: CrmEvent[]) => ReactNode;
+}) {
   const { id = "" } = useParams();
+  const wide = useWide();
   const { data, error, isLoading, refetch } = useOrder(id);
   if (isLoading) return <Loading rows={3} height={140} />;
   if (error || !data) return <ErrorState error={error} onRetry={refetch} />;
   const { order, shipment, history } = data;
+  if (phone && !wide) return <>{phone(order, shipment, history)}</>;
 
   return (
     <>

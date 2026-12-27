@@ -1,7 +1,7 @@
 import { ClipboardList, PackageCheck, ShoppingBag, Truck, Warehouse, XCircle } from "lucide-react";
 
 import type { OrderStatus } from "../api/types";
-import { STATUS_FLOW, STEP_LABEL, shortDate, statusLabel, timeOnly } from "../lib/format";
+import { STATUS_FLOW, STEP_LABEL, shortDate, statusLabel } from "../lib/format";
 
 const ICONS = {
   new: ClipboardList,
@@ -53,9 +53,8 @@ export function Stepper({ status, timestamps }: { status: OrderStatus | null; ti
             <div className="name">{STEP_LABEL[step]}</div>
             {when && i <= reached && (
               <div className="when">
+                {/* The date only (the owner, 27.12.2026). */}
                 {shortDate(when)}
-                <br />
-                {timeOnly(when)}
               </div>
             )}
           </div>

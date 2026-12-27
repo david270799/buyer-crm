@@ -1,4 +1,4 @@
-import { AlertCircle, Check, Inbox, type LucideIcon, MoreHorizontal, RefreshCw, X } from "lucide-react";
+import { AlertCircle, Check, ChevronDown, Inbox, type LucideIcon, MoreHorizontal, RefreshCw, X } from "lucide-react";
 import {
   type CSSProperties,
   createContext,
@@ -547,14 +547,32 @@ export interface MenuItem {
 
 /** «⋯» button with a small menu for rare actions (copy, delete), so they do
  * not stand next to the everyday buttons. Closes on a tap outside or Esc. */
+/** Rare things folded into one line; `note` tells what is inside. */
+export function Fold({ title, note, open: start = false, children }: { title: string; note?: ReactNode; open?: boolean; children: ReactNode }) {
+  const [open, setOpen] = useState(start);
+  return (
+    <div className="card fold">
+      <button type="button" className="fold-head" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <b>{title}</b>
+        {!open && note && <span className="small muted">{note}</span>}
+        <ChevronDown size={18} />
+      </button>
+      {open && <div className="fold-body">{children}</div>}
+    </div>
+  );
+}
+
 export function MoreMenu({
   items,
   label = "Ещё",
   buttonClassName = "btn small ghost icon-only",
+  up,
 }: {
   items: MenuItem[];
   label?: string;
   buttonClassName?: string;
+  /** Opens above the button (a bar at the bottom of the screen). */
+  up?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
@@ -586,7 +604,7 @@ export function MoreMenu({
         <MoreHorizontal size={18} />
       </button>
       {open && (
-        <div className="more-pop" role="menu">
+        <div className={`more-pop ${up ? "up" : ""}`} role="menu">
           {items.map((item) => (
             <button
               key={item.label}

@@ -46,12 +46,16 @@ export function ReviewBlock({ text }: { text: string }) {
   );
 }
 
+export function hasArrival(order: Order): boolean {
+  return Boolean(order.arrival_check || order.review_ko || order.arrival_photo_url || order.status === "warehouse");
+}
+
 /** «Склад» in the admin panel: the warehouse photo, the check, the review, a new photo. */
-export function ArrivalPanel({ order }: { order: Order }) {
+export function ArrivalPanel({ order, hideButton }: { order: Order; hideButton?: boolean }) {
   const [open, setOpen] = useState(false);
   const canSend = order.status === "bought" || order.status === "warehouse";
   const check = order.arrival_check;
-  if (!check && !order.review_ko && !canSend && !order.arrival_photo_url) return null;
+  if (!hasArrival(order) && (hideButton || !canSend)) return null;
   const line = check ? arrivalLine(check, order) : null;
   return (
     <div className="stack" style={{ gap: 8 }}>
@@ -63,7 +67,7 @@ export function ArrivalPanel({ order }: { order: Order }) {
       )}
       <ArrivalPhotos order={order} />
       {order.review_ko && <ReviewBlock text={order.review_ko} />}
-      {canSend && (
+      {canSend && !hideButton && (
         <button className="btn small" style={{ alignSelf: "flex-start" }} onClick={() => setOpen(true)}>
           <Camera size={14} /> {check ? "Новое фото со склада" : "Пришло на склад: фото"}
         </button>
@@ -73,7 +77,16 @@ export function ArrivalPanel({ order }: { order: Order }) {
   );
 }
 
-function ArrivalSheet({ order, onClose }: { order: Order; onClose: () => void }) {
+export function ArrivalSheet({
+  order,
+  onClose,
+  onNoPhoto,
+}: {
+  order: Order;
+  onClose: () => void;
+  /** «Без фото»: only the status, nothing is checked. */
+  onNoPhoto?: () => void;
+}) {
   const toast = useToast();
   const arrival = useArrival(order.id);
   const [photo, setPhoto] = useState<PhotoValue>({ photo_url: null, thumbnail_url: null });
@@ -89,9 +102,15 @@ function ArrivalSheet({ order, onClose }: { order: Order; onClose: () => void })
           </button>
         ) : (
           <>
-            <button className="btn ghost" onClick={onClose}>
-              Отмена
-            </button>
+            {onNoPhoto && !photo.photo_url ? (
+              <button className="btn" onClick={onNoPhoto}>
+                Без фото
+              </button>
+            ) : (
+              <button className="btn ghost" onClick={onClose}>
+                Отмена
+              </button>
+            )}
             <button
               className="btn primary"
               disabled={!photo.photo_url || arrival.isPending}
