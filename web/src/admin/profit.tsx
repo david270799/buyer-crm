@@ -183,6 +183,11 @@ export function ProfitPage() {
   );
 }
 
+function DaySum({ value }: { value: number }) {
+  const tone = value > 0 ? "positive" : value < 0 ? "negative" : "";
+  return <span className={`num day-sum ${tone}`}>{krw(value, true)}</span>;
+}
+
 function ProfitLines({ items }: { items: ProfitLine[] }) {
   if (!items.length) return <Empty title="Прибыли за этот период нет" icon={<TrendingUp size={22} />} />;
   const groups: { label: string; items: ProfitLine[] }[] = [];
@@ -196,7 +201,11 @@ function ProfitLines({ items }: { items: ProfitLine[] }) {
     <div className="section">
       {groups.map((group) => (
         <div key={group.label}>
-          <div className="day-label">{group.label}</div>
+          {/* The day's total on the right (the owner, 27.12.2026). */}
+          <div className="day-label with-sum">
+            <span>{group.label}</span>
+            <DaySum value={group.items.reduce((sum, item) => sum + item.amount_krw, 0)} />
+          </div>
           <div className="card list">
             {group.items.map((item, i) => {
               const o = item.order;
