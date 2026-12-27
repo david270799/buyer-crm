@@ -1,6 +1,8 @@
 // Thin wrapper over Telegram.WebApp. Everything degrades gracefully in a
 // regular browser (desktop dashboard, local demo).
 
+import { appBiometric, askAppBiometric } from "./lib/androidApp";
+
 interface TelegramWebApp {
   initData: string;
   colorScheme: "light" | "dark";
@@ -309,8 +311,11 @@ function biometricManager(): BiometricManager | null {
   }
 }
 
-/** What the phone can do; null outside Telegram or on old versions. */
+/** What the phone can do; null outside Telegram and the Android app, or on old versions. */
 export function biometrics(): Promise<Biometrics | null> {
+  const inApp = appBiometric();
+  // The phone asks for no separate permission: a saved fingerprint is enough.
+  if (inApp !== null) return Promise.resolve({ available: inApp !== "", granted: inApp !== "", kind: inApp || "unknown" });
   const manager = biometricManager();
   if (!manager) return Promise.resolve(null);
   const read = (): Biometrics => ({
@@ -333,8 +338,10 @@ export function biometrics(): Promise<Biometrics | null> {
   });
 }
 
-/** Telegram asks once whether the CRM may use the fingerprint / Face ID. */
+/** Telegram asks once whether the CRM may use the fingerprint / Face ID;
+ * the Android app checks the finger right away. */
 export function requestBiometricAccess(reason: string): Promise<boolean> {
+  if (appBiometric()) return askAppBiometric(reason);
   const manager = biometricManager();
   if (!manager) return Promise.resolve(false);
   if (manager.isAccessGranted) return Promise.resolve(true);
@@ -349,6 +356,7 @@ export function requestBiometricAccess(reason: string): Promise<boolean> {
 
 /** The fingerprint / Face ID prompt; true when the owner was recognised. */
 export function biometricUnlock(reason: string): Promise<boolean> {
+  if (appBiometric()) return askAppBiometric(reason);
   const manager = biometricManager();
   if (!manager?.isAccessGranted) return Promise.resolve(false);
   return new Promise((resolve) => {

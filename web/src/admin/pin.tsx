@@ -4,6 +4,7 @@ import { type ReactNode, useEffect, useState } from "react";
 import { ApiError, post, put } from "../api/client";
 import { useSecurity } from "../api/hooks";
 import { errorText, Sheet, Switch, useToast } from "../components/ui";
+import { isAndroidApp } from "../lib/androidApp";
 import {
   type Biometrics,
   biometricUnlock,
@@ -257,7 +258,7 @@ export function PinSettings() {
 }
 
 /** «Вход по отпечатку / Face ID» under the PIN: shown only where the phone and
- * Telegram can do it. The PIN stays the fallback. */
+ * Telegram (or the Android app 1.2+) can do it. The PIN stays the fallback. */
 function BiometricSwitch() {
   const toast = useToast();
   const [bio, setBio] = useState<Biometrics | null>(null);
@@ -275,6 +276,10 @@ function BiometricSwitch() {
       return;
     }
     if (!(await requestBiometricAccess(REASON))) {
+      if (isAndroidApp()) {
+        toast("Отпечаток не подтверждён", "error");
+        return;
+      }
       toast("Telegram не дал доступ — разрешите в его настройках", "error");
       openBiometricSettings();
       return;

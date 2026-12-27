@@ -6,11 +6,15 @@ interface CrmAndroidBridge {
   openExternal(url: string): void;
   version?(): string;
   setChrome?(color: string): void;
+  /** App 1.2+: "finger", "face" or "" (nothing saved on the phone). */
+  biometric?(): string;
+  askBiometric?(request: number, title: string): void;
 }
 
 declare global {
   interface Window {
     CrmAndroid?: CrmAndroidBridge;
+    __crmBiometric?: (request: number, ok: boolean) => void;
   }
 }
 
@@ -48,4 +52,28 @@ export function openExternal(url: string): void {
   // In the app without the bridge: leaving the page makes the app open the link outside.
   else if (isAndroidApp()) window.location.href = url;
   else window.open(url, "_blank", "noopener");
+}
+
+/** Fingerprint in the app (27.12.2026); null in app 1.1 and older, which cannot ask. */
+export function appBiometric(): "finger" | "face" | "" | null {
+  const bridge = typeof window === "undefined" ? undefined : window.CrmAndroid;
+  if (!bridge?.biometric || !bridge.askBiometric) return null;
+  const kind = bridge.biometric();
+  return kind === "finger" || kind === "face" ? kind : "";
+}
+
+const waiting = new Map<number, (ok: boolean) => void>();
+let lastRequest = 0;
+
+/** The phone's own fingerprint window; true when the owner was recognised. */
+export function askAppBiometric(title: string): Promise<boolean> {
+  return new Promise((resolve) => {
+    const request = ++lastRequest;
+    waiting.set(request, resolve);
+    window.__crmBiometric = (id, ok) => {
+      waiting.get(id)?.(ok);
+      waiting.delete(id);
+    };
+    window.CrmAndroid?.askBiometric?.(request, title);
+  });
 }

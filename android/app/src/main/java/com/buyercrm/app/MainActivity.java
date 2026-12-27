@@ -3,10 +3,14 @@ package com.buyercrm.app;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.graphics.Color;
+import android.hardware.biometrics.BiometricManager;
+import android.hardware.biometrics.BiometricPrompt;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.CancellationSignal;
 import android.view.View;
 import android.view.WindowInsetsController;
 import android.view.inputmethod.InputMethodManager;
@@ -31,6 +35,7 @@ import android.webkit.WebViewClient;
  *       the same field gets the focus again and the keyboard comes back.</li>
  *   <li>The screen is not rebuilt on keyboard, theme or size changes
  *       (configChanges in the manifest), so nothing typed is lost.</li>
+ *   <li>Fingerprint instead of the CRM's PIN (27.12.2026): the phone's own prompt.</li>
  *   <li>Photos from the gallery, Telegram and shop links in their own apps,
  *       the system «Back» button walks back through CRM screens.</li>
  * </ul>
@@ -59,6 +64,7 @@ public class MainActivity extends Activity {
     private ValueCallback<Uri[]> fileCallback;
     private boolean restoreTyping;
     private long pausedAt;
+    private CancellationSignal biometricCancel;
 
     /** Back after this long: the page is reloaded, so a CRM update reaches the phone. */
     private static final long RELOAD_AFTER_MS = 30 * 60 * 1000;
@@ -221,6 +227,57 @@ public class MainActivity extends Activity {
         }
     }
 
+    /** Android 10+ with a fingerprint (or a face) saved in the phone's settings. */
+    @SuppressWarnings("deprecation")
+    private boolean biometricReady() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return false;
+        BiometricManager manager = getSystemService(BiometricManager.class);
+        if (manager == null) return false;
+        int state = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
+                ? manager.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_WEAK)
+                : manager.canAuthenticate();
+        return state == BiometricManager.BIOMETRIC_SUCCESS;
+    }
+
+    /** The phone's fingerprint prompt; the page gets the answer in `__crmBiometric`. */
+    private void askBiometric(int request, String title) {
+        if (!biometricReady()) {
+            answerBiometric(request, false);
+            return;
+        }
+        if (biometricCancel != null) biometricCancel.cancel();
+        biometricCancel = new CancellationSignal();
+        try {
+            new BiometricPrompt.Builder(this)
+                    .setTitle(title)
+                    .setConfirmationRequired(false)
+                    // «Ввести PIN»: Android reports it as an error, which leaves the PIN screen.
+                    .setNegativeButton(getString(R.string.use_pin), getMainExecutor(),
+                            (dialog, which) -> answerBiometric(request, false))
+                    .build()
+                    .authenticate(biometricCancel, getMainExecutor(),
+                            new BiometricPrompt.AuthenticationCallback() {
+                                @Override
+                                public void onAuthenticationSucceeded(
+                                        BiometricPrompt.AuthenticationResult result) {
+                                    answerBiometric(request, true);
+                                }
+
+                                @Override
+                                public void onAuthenticationError(int code, CharSequence text) {
+                                    answerBiometric(request, false);
+                                }
+                            });
+        } catch (RuntimeException e) {
+            answerBiometric(request, false); // the PIN screen stays
+        }
+    }
+
+    private void answerBiometric(int request, boolean ok) {
+        web.evaluateJavascript(
+                "window.__crmBiometric&&window.__crmBiometric(" + request + "," + ok + ")", null);
+    }
+
     /** `window.CrmAndroid` for the CRM page (web/src/lib/androidApp.ts). Public, as
      * WebView calls its methods by reflection. */
     public class Bridge {
@@ -232,6 +289,19 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public String version() {
             return BuildConfig.VERSION_NAME;
+        }
+
+        /** Which name the CRM shows: «finger», «face» or empty when there is nothing to use. */
+        @JavascriptInterface
+        public String biometric() {
+            if (!biometricReady()) return "";
+            boolean finger = getPackageManager().hasSystemFeature(PackageManager.FEATURE_FINGERPRINT);
+            return finger ? "finger" : "face";
+        }
+
+        @JavascriptInterface
+        public void askBiometric(int request, String title) {
+            runOnUiThread(() -> MainActivity.this.askBiometric(request, title));
         }
 
         /** The status and navigation bars take the page's background colour. */

@@ -10,8 +10,8 @@ android {
         applicationId "com.buyercrm.app"
         minSdk 26
         targetSdk 34
-        versionCode 2
-        versionName "1.1"
+        versionCode 3
+        versionName "1.2"
         // Also seen by the page (web/src/lib/androidApp.ts) when the bridge is missing.
         buildConfigField "String", "CRM_URL", "\"${project.findProperty('crmUrl')}\""
     }
