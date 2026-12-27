@@ -1,7 +1,8 @@
 """«Вход через бота» for the Android app (the owner, 18.12.2026).
 
 The app opens `t.me/<bot>?start=applogin_<id>`; the admin sees the code that
-the app shows and allows or refuses. /applogout ends every app sign-in.
+the app shows and allows or refuses. /applogout ends every app sign-in,
+/app sends the app itself (the APK file).
 """
 
 import asyncio
@@ -9,10 +10,12 @@ import contextlib
 
 from aiogram import F, Router
 from aiogram.enums import ChatType
+from aiogram.exceptions import TelegramAPIError
 from aiogram.filters import Command, CommandObject, CommandStart
 from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, Message
 
 from crm.bot.access import HasRole
+from crm.bot.android_app import AndroidApp
 from crm.bot.handlers.reply import answer_privately
 from crm.domain.enums import Role
 from crm.domain.errors import CRMError
@@ -83,6 +86,17 @@ async def logout_all(message: Message, services: Services, actor: Actor) -> None
     )
 
 
+async def send_app(message: Message, android_app: AndroidApp | None = None) -> None:
+    """/app — the APK in the asking admin's private chat, even when asked in a group."""
+    try:
+        if android_app is not None and await android_app.send(message.from_user.id):
+            return
+        text = "Файла приложения нет в этой версии CRM."
+    except TelegramAPIError:
+        text = "Не получилось отправить файл. Напишите боту /start в личку и повторите /app."
+    await answer_privately(message, text)
+
+
 def build() -> Router:
     router = Router(name="app_login")
     router.message.register(
@@ -91,6 +105,7 @@ def build() -> Router:
         F.text.contains(f" {PREFIX}"),
         HasRole(Role.ADMIN),
     )
+    router.message.register(send_app, Command("app"), HasRole(Role.ADMIN), F.from_user)
     router.message.register(logout_all, Command("applogout"), HasRole(Role.ADMIN))
     router.callback_query.register(on_allow, F.data.startswith(ALLOW), HasRole(Role.ADMIN))
     router.callback_query.register(on_deny, F.data.startswith(DENY), HasRole(Role.ADMIN))

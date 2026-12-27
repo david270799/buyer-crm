@@ -15,6 +15,7 @@ from aiogram.types import (
 )
 
 from crm.bot.access import AccessMiddleware
+from crm.bot.android_app import AndroidApp
 from crm.bot.backups import NightlyBackup
 from crm.bot.handlers import build_router
 from crm.bot.notifier import TelegramNotifier
@@ -54,6 +55,7 @@ ADMIN_COMMANDS = [
     BotCommand(command="server", description="Сервер: память, диск, нагрузка"),
     BotCommand(command="arrived", description="Пришло на склад: фото → проверка размера"),
     BotCommand(command="pin", description="PIN для Mini App (/pin off — сбросить)"),
+    BotCommand(command="app", description="Прислать приложение для телефона (APK)"),
     BotCommand(command="applogout", description="Выйти из приложения CRM на всех телефонах"),
     BotCommand(command="help", description="Все команды"),
 ]
@@ -72,12 +74,16 @@ def create_bot(token: str) -> Bot:
 
 
 def create_dispatcher(
-    services: Services, settings: Settings, backup: NightlyBackup | None = None
+    services: Services,
+    settings: Settings,
+    backup: NightlyBackup | None = None,
+    android_app: AndroidApp | None = None,
 ) -> Dispatcher:
     dp = Dispatcher()
     dp["services"] = services
     dp["settings"] = settings
     dp["backup"] = backup
+    dp["android_app"] = android_app
     groups = services.groups
     admin_group = services.admin_group
     access = AccessMiddleware(
@@ -141,7 +147,8 @@ async def run_bot(
                 keep=settings.backup_keep,
                 send=settings.backup_to_telegram,
             )
-        dp = create_dispatcher(services, settings, nightly)
+        android_app = AndroidApp(bot, settings.admin_ids, database)
+        dp = create_dispatcher(services, settings, nightly, android_app)
         notifier = TelegramNotifier(
             bot,
             services.notifications,
@@ -151,7 +158,9 @@ async def run_bot(
         )
         notifier_task = asyncio.create_task(notifier.run(), name="telegram-notifier")
         notifier_task.add_done_callback(_report_notifier_exit)
-        background = [notifier_task]
+        app_task = asyncio.create_task(android_app.announce(), name="android-app")
+        app_task.add_done_callback(_report_notifier_exit)
+        background = [notifier_task, app_task]
         if services.reactions is not None:
             reactions = ReactionSyncer(bot, services.reactions)
             reactions_task = asyncio.create_task(reactions.run(), name="order-reactions")
