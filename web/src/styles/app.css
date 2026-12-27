@@ -3844,7 +3844,7 @@ button.photo-tile {
   flex: 1 1 0;
   min-width: 0;
   min-height: 36px;
-  padding: 6px 4px;
+  padding: 6px 1px;
   border: 0;
   border-radius: calc(var(--radius-sm) - 3px);
   background: transparent;
@@ -3856,6 +3856,11 @@ button.photo-tile {
   overflow: hidden;
   text-overflow: ellipsis;
   cursor: pointer;
+}
+
+/* «Пополнения» fits in a quarter of a narrow phone. */
+@media (max-width: 380px) {
+  .seg button { font-size: 12px; }
 }
 
 .seg button.active {
