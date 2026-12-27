@@ -3,6 +3,7 @@ from decimal import Decimal
 import pytest
 from conftest import START_BALANCE, balance, ledger_entries, seed, seed_order
 
+from crm.domain.enums import LedgerType
 from crm.domain.errors import (
     ConfigurationError,
     ConflictError,
@@ -120,3 +121,17 @@ def test_missing_client_document_is_a_clear_error(db, services, admin):
     seed(db, "client_info", "main_client", {"telegram_id": 1, "balance": "много"})
     with pytest.raises(ConfigurationError):
         services.finance.deposit(admin, 1)
+
+
+def test_history_filter_looks_through_the_whole_history(db, services, admin, client_actor):
+    services.finance.deposit(admin, 1_000, "first", idempotency_key="dep-first")
+    for i in range(105):
+        services.finance.adjust(admin, 10, "fix", idempotency_key=f"adj-{i}")
+    seed_order(db, "N1", status="new")
+    services.orders.buy(admin, "N1", 100, 200)
+    history = services.finance.history
+    assert all(e.type is not LedgerType.DEPOSIT for e in history(admin, limit=100))
+    for actor in (admin, client_actor):
+        assert [e.amount_krw for e in history(actor, limit=100, kind="deposit")] == [1_000]
+        assert [e.order_id for e in history(actor, limit=100, kind="order")] == ["N1"]
+        assert history(actor, limit=100, kind="shipping") == []

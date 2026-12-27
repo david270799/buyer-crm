@@ -645,8 +645,12 @@ def create_app(services: Services, config: ApiConfig, lifespan=None) -> FastAPI:
         }
 
     @app.get("/api/transactions")
-    def transactions(p: Any_, limit: Annotated[int, Query(ge=1, le=100)] = 50) -> dict[str, Any]:
-        entries = services.finance.history(p.actor, limit=limit)
+    def transactions(
+        p: Any_,
+        limit: Annotated[int, Query(ge=1, le=100)] = 50,
+        kind: Literal["deposit", "order", "shipping"] | None = None,
+    ) -> dict[str, Any]:
+        entries = services.finance.history(p.actor, limit=limit, kind=kind)
         return {"items": _ledger_items(services, p, entries)}
 
     @app.get("/api/events")

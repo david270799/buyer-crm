@@ -26,6 +26,19 @@ from crm.storage import Database, Transaction
 
 _IDEMPOTENCY_KEY_RE = re.compile(r"^[A-Za-z0-9_.:-]{1,100}$")
 _MAX_COMMENT = 500
+# The filter above the history on «Финансы»; adjustments are only under «Всё».
+HISTORY_KINDS: dict[str, frozenset[LedgerType]] = {
+    "deposit": frozenset({LedgerType.DEPOSIT}),
+    "order": frozenset(
+        {
+            LedgerType.ORDER_CHARGE,
+            LedgerType.ORDER_REFUND,
+            LedgerType.ORDER_REBUY,
+            LedgerType.ORDER_DISCOUNT,
+        }
+    ),
+    "shipping": frozenset({LedgerType.SHIPPING_CHARGE, LedgerType.WATCH_CHARGE}),
+}
 
 
 @dataclass(frozen=True)
@@ -87,8 +100,15 @@ class FinanceService:
         # A read-only transaction gives a consistent balance + rate pair.
         return self._db.run_transaction(fn)
 
-    def history(self, actor: Actor, limit: int = 20) -> list[LedgerEntry]:
+    def history(self, actor: Actor, limit: int = 20, kind: str | None = None) -> list[LedgerEntry]:
+        """The latest entries; `kind` (the filter on «Финансы», 27.12.2026) picks
+        them from the whole history, not from the latest page."""
         limit = max(1, min(limit, 100))
+        types = HISTORY_KINDS.get(kind) if kind else None
+        if types is not None:
+            hidden = set() if actor.role is Role.ADMIN else self._deleted_order_ids()
+            entries = self._ledger_repo.list_recent(self._db, limit=100_000)
+            return [e for e in entries if e.type in types and e.order_id not in hidden][:limit]
         if actor.role is Role.ADMIN:
             return self._ledger_repo.list_recent(self._db, limit=limit)
         # The client does not see the entries of deleted orders: a deleted

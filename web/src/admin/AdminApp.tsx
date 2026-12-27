@@ -349,6 +349,7 @@ function FinancePage() {
     <>
       {/* Two round buttons in the balance card (the owner, 23.10.2026). */}
       <BalancePage
+        filter
         actions={
           <>
             <button className="balance-btn primary" onClick={() => setSheet("deposit")} aria-label="Пополнить" title="Пополнить">

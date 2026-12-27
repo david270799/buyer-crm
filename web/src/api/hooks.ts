@@ -90,10 +90,12 @@ export const useShipment = (id: string) =>
       get<{ shipment: Shipment; orders: Order[] }>(`/api/shipments/${encodeURIComponent(id)}`),
   });
 
-export const useTransactions = () =>
+export type HistoryKind = "deposit" | "order" | "shipping";
+
+export const useTransactions = (kind?: HistoryKind) =>
   useQuery({
-    queryKey: keys.transactions,
-    queryFn: () => get<{ items: LedgerItem[] }>("/api/transactions?limit=100"),
+    queryKey: kind ? [...keys.transactions, kind] : keys.transactions,
+    queryFn: () => get<{ items: LedgerItem[] }>(`/api/transactions${query({ limit: 100, kind })}`),
   });
 
 export interface ProfitItem {
