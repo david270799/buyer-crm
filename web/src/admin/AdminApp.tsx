@@ -7,9 +7,8 @@ import {
   ShowcasePage,
   ShowcaseStatsPage,
 } from "./Showcase";
-import { CategoryPicker } from "../shared/CategoryPicker";
-import { ShopPicker } from "./ShopPicker";
 import { useState } from "react";
+import { createPortal } from "react-dom";
 import { Link, Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 
 import { setClientPreview } from "../api/client";
@@ -18,11 +17,11 @@ import { balancePicture, sinceLastDeposit } from "../lib/shareCard";
 import { AppearanceSettings } from "../shared/AppearanceSettings";
 import { HomeScreenTile } from "../shared/HomeScreenTile";
 import { useCreateOrder, useTransactions, useOverview, useSetNotifications, useSetRate, useSettings } from "../api/hooks";
-import type { Category, NotificationSettings, NotifyLevel, NotifyRecipient, Shipment } from "../api/types";
+import type { NotificationSettings, NotifyLevel, NotifyRecipient, Shipment } from "../api/types";
 import { type NavItem, PageHead, Shell, useWide } from "../components/Layout";
 import { BalanceCard } from "../components/money";
 import { OrderCard } from "../components/orders";
-import { MoreMenu, CountUp, Empty, ErrorState, errorText, Field, Loading, MoneyInput, Seg, Switch, useClosingGuard, useToast } from "../components/ui";
+import { MoreMenu, CountUp, Empty, ErrorState, errorText, Loading, MoneyInput, Seg, useClosingGuard, useKeyboardOpen, useToast } from "../components/ui";
 import { dateTime, krw, shortDate } from "../lib/format";
 import { BalancePage } from "../shared/BalancePage";
 import { StatusPipeline } from "../shared/filters";
@@ -34,11 +33,12 @@ import { OrderPhone } from "./OrderPhone";
 import { DeskDashboard } from "./DeskDashboard";
 import { AdminOrdersPage, ProblemBanner } from "./OrdersPage";
 import { CargoDebtBar, ShipmentShareButton } from "./CargoDebt";
+import { OrderFields, type OrderFormValue } from "./OrderFields";
 import { PinSettings } from "./pin";
 import { UpdateTile } from "./UpdateTile";
 import { AppLogoutTile } from "./AppLogoutTile";
 import { ProfitPage } from "./profit";
-import { AiFillButton, MoneySheet, NewShipmentFlow, ShipmentDeliveredButton, ShipmentSplitButton, PhotoInput, type PhotoValue, recognizedFields, ShipmentEditSheet, useBalance } from "./sheets";
+import { MoneySheet, NewShipmentFlow, ShipmentDeliveredButton, ShipmentSplitButton, ShipmentEditSheet, useBalance } from "./sheets";
 
 const NAV: NavItem[] = [
   { to: "/", label: "Сводка", icon: LayoutGrid },
@@ -126,33 +126,35 @@ function Dashboard() {
   );
 }
 
+const EMPTY_ORDER: OrderFormValue = {
+  brand: "",
+  model: "",
+  size: "",
+  size_kr: "",
+  source_url: "",
+  shop: null,
+  category: null,
+  client_comment: "",
+  internal_comment: "",
+  purchase_price: null,
+  client_price: null,
+  photo: { photo_url: null, thumbnail_url: null },
+};
+
 function NewOrderPage() {
   const toast = useToast();
   const navigate = useNavigate();
   const create = useCreateOrder();
   const balance = useBalance();
-  const [photo, setPhoto] = useState<PhotoValue>({ photo_url: null, thumbnail_url: null });
-  const [form, setForm] = useState({
-    brand: "",
-    model: "",
-    size: "",
-    size_kr: "",
-    source_url: "",
-    client_comment: "",
-    internal_comment: "",
-  });
-  const [purchase, setPurchase] = useState<number | null>(null);
-  const [price, setPrice] = useState<number | null>(null);
-  const [buyNow, setBuyNow] = useState(false);
-  const [category, setCategory] = useState<Category | null>(null);
-  const [shop, setShop] = useState<string | null>(null);
-  const set = (key: keyof typeof form, value: string) => setForm({ ...form, [key]: value });
+  const [form, setForm] = useState(EMPTY_ORDER);
   const text = (v: string) => v.trim() || null;
-  const canBuy = purchase !== null && price !== null && price > 0;
-  const dirty =
-    Object.values(form).some((v) => v.trim() !== "") || photo.photo_url !== null || purchase !== null || price !== null;
+  const price = form.client_price;
+  const canBuy = form.purchase_price !== null && price !== null && price > 0;
+  const { photo, ...typed } = form;
+  const dirty = photo.photo_url !== null || Object.values(typed).some((v) => (typeof v === "string" ? v.trim() !== "" : v !== null));
   useClosingGuard(dirty && !create.isSuccess);
-  const submit = () =>
+  useKeyboardOpen();
+  const submit = (buyNow: boolean) =>
     create.mutate(
       {
         brand: text(form.brand),
@@ -160,11 +162,11 @@ function NewOrderPage() {
         size: text(form.size),
         size_kr: text(form.size_kr),
         source_url: text(form.source_url),
-        category,
-        shop,
+        category: form.category,
+        shop: form.shop,
         client_comment: text(form.client_comment),
         internal_comment: text(form.internal_comment),
-        purchase_price: purchase,
+        purchase_price: form.purchase_price,
         client_price: price,
         photo_url: photo.photo_url,
         thumbnail_url: photo.thumbnail_url,
@@ -179,91 +181,27 @@ function NewOrderPage() {
       },
     );
   return (
-    <>
-      <PageHead title="Новый заказ" sub="Номер присвоится автоматически" />
-      <div className="card pad">
-        <div className="form-grid two">
-          <div className="full field">
-            <span>Фото</span>
-            <PhotoInput value={photo} onChange={setPhoto} />
+    <div className="new-order">
+      <PageHead title="Новый заказ" />
+      <OrderFields value={form} onPatch={(patch) => setForm((f) => ({ ...f, ...patch }))} prices />
+      <div className="action-space" />
+      {createPortal(
+        <div className="action-bar with-note">
+          <div className="small muted num">
+            {canBuy
+              ? `Выкуп спишет ${krw(price)}${balance !== null ? ` · баланс станет ${krw(balance - (price ?? 0))}` : ""}`
+              : "Для выкупа впишите обе цены"}
           </div>
-          <div className="field">
-            <span className="field-head">
-              Бренд
-              <AiFillButton
-                photoUrl={photo.photo_url}
-                onRecognized={(r) => {
-                  const { category: found, ...fields } = recognizedFields(r);
-                  setForm((f) => ({ ...f, ...fields }));
-                  if (found) setCategory(found);
-                }}
-              />
-            </span>
-            <input
-              className="input"
-              aria-label="Бренд"
-              value={form.brand}
-              onChange={(e) => set("brand", e.target.value)}
-              placeholder="напр. Nike"
-            />
-          </div>
-          <Field label="Модель">
-            <input className="input" value={form.model} onChange={(e) => set("model", e.target.value)} placeholder="напр. Air Max 95" />
-          </Field>
-          <Field label="Размер">
-            <input className="input" value={form.size} onChange={(e) => set("size", e.target.value)} placeholder="напр. 42 или L" />
-          </Field>
-          <Field label="Корейский размер" hint="Если есть: 265, 95, 100">
-            <input className="input" value={form.size_kr} onChange={(e) => set("size_kr", e.target.value)} placeholder="напр. 265" />
-          </Field>
-          <Field label="Ссылка" hint="Видите только вы">
-            <input className="input" value={form.source_url} onChange={(e) => set("source_url", e.target.value)} placeholder="https://" />
-          </Field>
-          <div className="full">
-            <Field label="Категория" group>
-              <CategoryPicker value={category} onChange={setCategory} />
-            </Field>
-          </div>
-          <Field label="Закупка">
-            <MoneyInput value={purchase} onChange={setPurchase} />
-          </Field>
-          <Field label="Цена для клиента">
-            <MoneyInput value={price} onChange={setPrice} />
-          </Field>
-          <div className="full">
-            <Field label="Комментарий для клиента">
-              <textarea className="textarea" value={form.client_comment} onChange={(e) => set("client_comment", e.target.value)} />
-            </Field>
-          </div>
-          <div className="full">
-            <Field label="Внутренний комментарий" hint="Клиент не видит">
-              <textarea className="textarea" value={form.internal_comment} onChange={(e) => set("internal_comment", e.target.value)} />
-            </Field>
-          </div>
-          <div className="full">
-            <Field label="Магазин" hint="Видите только вы" group>
-              <ShopPicker value={shop} onChange={setShop} />
-            </Field>
-          </div>
-          <div className="full card pad">
-            <Switch
-              checked={buyNow}
-              onChange={setBuyNow}
-              label="Сразу выкупить"
-              hint={buyNow && canBuy ? `Спишется ${krw(price)}${balance !== null ? ` · баланс станет ${krw(balance - (price ?? 0))}` : ""}` : "Статус «Выкуплен», цена клиенту спишется с баланса"}
-            />
-          </div>
-        </div>
-        <div className="actions" style={{ display: "flex", gap: 8, marginTop: 18 }}>
-          <button className="btn ghost" onClick={() => navigate(-1)}>
-            Отмена
+          <button className="btn" disabled={create.isPending} onClick={() => submit(false)}>
+            Создать
           </button>
-          <button className="btn primary grow" disabled={create.isPending || (buyNow && !canBuy)} onClick={submit}>
-            {create.isPending ? "Сохраняем…" : buyNow ? "Создать и выкупить" : "Создать заказ"}
+          <button className="btn primary grow" disabled={create.isPending || !canBuy} onClick={() => submit(true)}>
+            {create.isPending ? "Сохраняем…" : "Создать и выкупить"}
           </button>
-        </div>
-      </div>
-    </>
+        </div>,
+        document.body,
+      )}
+    </div>
   );
 }
 

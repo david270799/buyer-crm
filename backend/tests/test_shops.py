@@ -69,3 +69,21 @@ def test_category_is_validated_and_visible_to_the_client(db, services, admin):
     assert order_view(order, Role.CLIENT)["category"] == "watch"
     with pytest.raises(ValidationError):
         services.orders.update_details(admin, "5", OrderUpdate(category="car"))
+
+
+def test_the_shops_used_most_come_first(db, services, admin, client_actor):
+    for number, shop in enumerate(["Naver", "Lotte", "Lotte", "KREAM", "Naver", "Lotte"], 1):
+        seed_order(db, f"N{number}", shop=shop)
+    seed_order(db, "N7")
+    assert services.orders.frequent_shops(admin) == ["Lotte", "Naver", "KREAM"]
+    with pytest.raises(PermissionDeniedError):
+        services.orders.frequent_shops(client_actor)
+
+
+def test_earlier_orders_for_an_order_without_a_number(db, services, admin):
+    seed_order(db, "N1", brand="Nike", model="Dunk", photo_url="/media/a.webp")
+    seed_order(db, "N2", brand="Asics", model="Kayano", photo_url="/media/b.webp")
+    seed_order(db, "N3", brand="Nike", model="Vomero")  # no photo to take
+    found = services.orders.similar(admin, None, brand="nike")
+    assert [o.id for o in found] == ["N1"]
+    assert [o.id for o in services.orders.similar(admin, None)] == ["N2", "N1"]

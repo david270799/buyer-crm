@@ -4074,3 +4074,22 @@ button.photo-tile {
 .fold-head[aria-expanded="true"] svg { transform: rotate(180deg); }
 .fold-body { padding: 0 16px 14px; }
 .fold-body > .list { margin: 0 -16px; }
+
+/* Short forms (27.12.2026): «Новый заказ», «Изменить», «Новая отправка», «Выкуп». */
+.form-blocks { gap: 10px; }
+.form-blocks > .card { box-shadow: none; }
+.form-block { display: grid; gap: 10px; }
+.form-block > *, .pair > * { min-width: 0; }
+.form-blocks .card.pad { padding: 12px 14px; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: start; }
+.form-top { display: flex; align-items: center; gap: 12px; }
+.form-top > .grow { min-width: 0; }
+.photo-tile.form-photo { flex: none; align-content: center; gap: 4px; width: 112px; height: 112px; border-radius: 18px; }
+.form-photo img { object-fit: contain; }
+.form-photo-note { position: absolute; left: 0; right: 0; bottom: 0; padding: 4px 0; background: rgba(0, 0, 0, 0.5); color: #fff; font-size: 12px; font-weight: 500; line-height: 1.3; text-align: center; }
+.new-order { max-width: 560px; margin-inline: auto; }
+.new-order .action-space { height: 104px; }
+.ship-orders { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.ship-order { display: grid; justify-items: center; gap: 3px; }
+.ship-order .thumb { width: 54px; height: 54px; }
+.ship-orders .photo-tile { width: 54px; height: 54px; padding: 0; line-height: 0; background: none; }

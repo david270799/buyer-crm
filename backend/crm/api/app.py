@@ -627,6 +627,16 @@ def create_app(services: Services, config: ApiConfig, lifespan=None) -> FastAPI:
         found = services.orders.similar(p.actor, order_id, q)
         return {"items": [order_json(o, p.role) for o in found]}
 
+    @app.get("/api/similar-orders")
+    def similar_to_brand(
+        p: Admin,
+        brand: Annotated[str | None, Query(max_length=100)] = None,
+        q: Annotated[str | None, Query(max_length=100)] = None,
+    ) -> dict[str, Any]:
+        """«Из прошлого заказа» in the form of a new order, which has no number yet."""
+        found = services.orders.similar(p.actor, None, q, brand)
+        return {"items": [order_json(o, p.role) for o in found]}
+
     @app.get("/api/shipments")
     def list_shipments(p: Any_, limit: Annotated[int, Query(ge=1, le=200)] = 50) -> dict[str, Any]:
         items = services.shipments.list_shipments(p.actor, limit=limit)
@@ -992,7 +1002,10 @@ def create_app(services: Services, config: ApiConfig, lifespan=None) -> FastAPI:
 
     @app.get("/api/settings/shops")
     def get_shops(p: Admin) -> dict[str, Any]:
-        return {"names": services.orders.shop_names(p.actor)}
+        return {
+            "names": services.orders.shop_names(p.actor),
+            "frequent": services.orders.frequent_shops(p.actor),
+        }
 
     @app.put("/api/settings/shops")
     def put_shops(body: ShopsIn, p: Admin) -> dict[str, Any]:

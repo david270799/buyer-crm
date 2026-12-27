@@ -13,6 +13,7 @@ Money rules (see docs/architecture.md, "Финансовые инвариант�
 """
 
 import logging
+from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
 from datetime import UTC, date, datetime, timedelta
@@ -446,15 +447,22 @@ class OrderService:
             raise NotFoundError(f"Заказ {order_id} не найден.")
         return order
 
-    def similar(self, actor: Actor, order_id: str, query: str | None = None) -> list[Order]:
+    def similar(
+        self,
+        actor: Actor,
+        order_id: str | None,
+        query: str | None = None,
+        brand: str | None = None,
+    ) -> list[Order]:
         """«Из прошлого заказа» (the owner, 28.11.2026): earlier orders of the
         same brand that have a photo, to take a good photo and name from. The
         brand is compared ignoring case («nike» = «Nike» = «NIKE»); an order
         with no brand gets all brands. `query` narrows by model or brand.
-        Newest first, one per model and photo, at most SIMILAR_LIMIT."""
+        Newest first, one per model and photo, at most SIMILAR_LIMIT. Without
+        `order_id` (the form of a new order) the brand typed there is used."""
         require_admin(actor)
-        current = self.get_order(actor, order_id)
-        brand = _fold(current.brand)
+        current = self.get_order(actor, order_id) if order_id else None
+        brand = _fold(current.brand if current else brand)
         words = _fold(query).split()
         seen: set[tuple[str, str]] = set()
         found: list[Order] = []
@@ -462,7 +470,11 @@ class OrderService:
             self._orders.list_all(self._db), key=lambda o: order_number(o.id) or 0, reverse=True
         )
         for order in orders:
-            if order.id == current.id or not order.photo_url or not (order.brand or order.model):
+            if (
+                (current and order.id == current.id)
+                or not order.photo_url
+                or not (order.brand or order.model)
+            ):
                 continue
             if brand and _fold(order.brand) != brand:
                 continue
@@ -768,6 +780,18 @@ class OrderService:
         require_admin(actor)
         saved = self._settings.get_shops(self._db)
         return list(DEFAULT_SHOPS) if saved is None else saved
+
+    def frequent_shops(self, actor: Actor, limit: int = 3) -> list[str]:
+        """The shops the admin buys in most often (the latest 60 orders with a
+        shop), for the short picker in the forms."""
+        require_admin(actor)
+        orders = sorted(
+            (o for o in self._orders.list_all(self._db) if o.shop),
+            key=lambda o: order_number(o.id) or 0,
+            reverse=True,
+        )
+        counted = Counter(o.shop for o in orders[:60] if o.shop)
+        return [name for name, _ in counted.most_common(limit)]
 
     def set_shop_names(self, actor: Actor, names: Sequence[str]) -> list[str]:
         require_admin(actor)

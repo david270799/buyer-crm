@@ -1,5 +1,5 @@
-import { Camera, CheckCheck, History, Loader2, Plus, Sparkles, Split, Undo2, X } from "lucide-react";
-import { CategoryPicker } from "../shared/CategoryPicker";
+import { Camera, CheckCheck, Loader2, Plus, Sparkles, Split, Undo2, X } from "lucide-react";
+import { OrderFields } from "./OrderFields";
 import { ShopPicker } from "./ShopPicker";
 import { type ReactNode, useState } from "react";
 import { useNavigate } from "react-router-dom";
@@ -24,12 +24,10 @@ import {
   useUpdateShipment,
   useSplitShipment,
   useDuplicateOrder,
-  useSimilarOrders,
-  recognizeLink,
 } from "../api/hooks";
-import type { BulkResult, Category, LinkImport, Order, OrderStatus, PhotoRecognition, Shipment } from "../api/types";
+import type { BulkResult, Category, Order, OrderStatus, PhotoRecognition, Shipment } from "../api/types";
 import { Thumb } from "../components/orders";
-import { Checkbox, Confirm, errorText, Field, MoneyInput, Sheet, Switch, useToast } from "../components/ui";
+import { Checkbox, Confirm, errorText, Field, Fold, MoneyInput, Sheet, Switch, useToast } from "../components/ui";
 import { STATUS_LABEL, krw, sizeText, todayKey, usdNote, withUsdNote } from "../lib/format";
 
 // --- helpers ------------------------------------------------------------------
@@ -329,18 +327,18 @@ export function BuySheet({ order, onClose }: { order: Order; onClose: () => void
         </>
       }
     >
-      <div className="form-grid two">
-        <Field label="Закупка">
-          <MoneyInput value={purchase} onChange={setPurchase} autoFocus />
-        </Field>
-        <Field label="Цена для клиента">
-          <MoneyInput value={price} onChange={setPrice} />
-        </Field>
-        <div className="full">
-          <Field label="Магазин" hint="Видите только вы" group>
-            <ShopPicker value={shop} onChange={setShop} />
+      <div className="form-block">
+        <div className="pair">
+          <Field label="Закупка">
+            <MoneyInput value={purchase} onChange={setPurchase} autoFocus />
+          </Field>
+          <Field label="Цена клиенту">
+            <MoneyInput value={price} onChange={setPrice} />
           </Field>
         </div>
+        <Field label="Магазин · видите только вы" group>
+          <ShopPicker value={shop} onChange={setShop} />
+        </Field>
       </div>
       {profit !== null && (
         <div className={`small num ${profit < 0 ? "negative" : "muted"}`} style={{ marginTop: 10 }}>
@@ -814,32 +812,24 @@ function ShipmentFields({
 }) {
   const set = <K extends keyof ShipmentFormValue>(key: K, v: ShipmentFormValue[K]) => onChange({ ...value, [key]: v });
   return (
-    <div className="form-grid two">
-      <Field label="Трек-номер">
-        <input className="input" value={value.tracking_code} onChange={(e) => set("tracking_code", e.target.value.toUpperCase())} placeholder="напр. TRACK123" />
-      </Field>
-      <Field label="Номер коробки">
-        <input className="input" value={value.box_number} onChange={(e) => set("box_number", e.target.value)} placeholder="напр. B-18" />
-      </Field>
-      <Field label="Вес, кг">
-        <input className="input num" inputMode="decimal" value={value.weight_kg} onChange={(e) => set("weight_kg", e.target.value.replace(",", "."))} placeholder="напр. 12.5" />
-      </Field>
-      <Field label="Стоимость доставки" hint="Спишется с баланса клиента">
-        <MoneyInput value={value.shipping_cost_krw} onChange={(v) => set("shipping_cost_krw", v)} />
-      </Field>
-      <WatchesField count={value.watch_count} onChange={(n) => set("watch_count", n)} rate={rate} price={watchPrice} />
-      <div className="full stack debt-field" style={{ gap: 10 }}>
-        <Switch
-          label="В долг"
-          hint="Карго отправил за свой счёт. Клиент не видит"
-          checked={value.cargo_credit}
-          onChange={(on) => set("cargo_credit", on)}
-        />
+    <div className="stack form-blocks">
+      <div className="card pad form-block">
+        <Field label="Трек-номер">
+          <input className="input" value={value.tracking_code} onChange={(e) => set("tracking_code", e.target.value.toUpperCase())} placeholder="напр. KR100300999" />
+        </Field>
+        <div className="pair">
+          <Field label="Доставка">
+            <MoneyInput value={value.shipping_cost_krw} onChange={(v) => set("shipping_cost_krw", v)} />
+          </Field>
+          <Field label="Вес, кг">
+            <input className="input num" inputMode="decimal" value={value.weight_kg} onChange={(e) => set("weight_kg", e.target.value.replace(",", "."))} placeholder="напр. 12.5" />
+          </Field>
+        </div>
+      </div>
+      <div className="card pad form-block">
+        <Switch label="В долг" hint="Карго отправил за свой счёт" checked={value.cargo_credit} onChange={(on) => set("cargo_credit", on)} />
         {value.cargo_credit && (
-          <Field
-            label="Сумма долга карго"
-            hint={value.watch_count ? "Пусто — как стоимость доставки, без часов" : "Пусто — как стоимость доставки"}
-          >
+          <Field label="Сумма долга карго" hint={value.watch_count ? "Пусто — как доставка, без часов" : "Пусто — как доставка"}>
             <MoneyInput
               value={value.cargo_debt_krw}
               onChange={(v) => set("cargo_debt_krw", v)}
@@ -848,18 +838,28 @@ function ShipmentFields({
           </Field>
         )}
       </div>
-      <Field label="Дата отправки">
-        <input className="input" type="date" value={value.shipment_date} onChange={(e) => set("shipment_date", e.target.value)} />
-      </Field>
-      <div className="full field">
-        <span>Фото отправки</span>
-        <PhotosInput value={value.photos} onChange={(photos) => set("photos", photos)} />
+      <div className="card pad form-block">
+        <div className="field">
+          <span>Фото коробки</span>
+          <PhotosInput value={value.photos} onChange={(photos) => set("photos", photos)} />
+        </div>
       </div>
-      <div className="full">
-        <Field label="Комментарий">
-          <textarea className="textarea" value={value.comment} onChange={(e) => set("comment", e.target.value)} placeholder="Видит клиент" />
-        </Field>
-      </div>
+      <Fold title="Часы, коробка, дата, комментарий" open={value.watch_count > 0}>
+        <div className="form-block">
+          <WatchesField count={value.watch_count} onChange={(n) => set("watch_count", n)} rate={rate} price={watchPrice} />
+          <div className="pair">
+            <Field label="Номер коробки">
+              <input className="input" value={value.box_number} onChange={(e) => set("box_number", e.target.value)} placeholder="напр. B-18" />
+            </Field>
+            <Field label="Дата отправки">
+              <input className="input" type="date" value={value.shipment_date} onChange={(e) => set("shipment_date", e.target.value)} />
+            </Field>
+          </div>
+          <Field label="Комментарий">
+            <textarea className="textarea" value={value.comment} onChange={(e) => set("comment", e.target.value)} placeholder="Видит клиент" />
+          </Field>
+        </div>
+      </Fold>
     </div>
   );
 }
@@ -1043,11 +1043,13 @@ export function NewShipmentFlow({ onClose }: { onClose: () => void }) {
   const orders = useOrders({ sort: "newest", limit: 200 });
   const [picked, setPicked] = useState<string[]>([]);
   const [ready, setReady] = useState(false);
+  // What was typed stays when the orders are changed.
+  const [draft, setDraft] = useState<ShipmentFormValue>(newShipment);
   const candidates = (orders.data?.items ?? []).filter(
     (o) => (o.status === "bought" || o.status === "warehouse") && !o.shipment_id,
   );
   const toggle = (id: string) => setPicked((list) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id]));
-  if (ready) return <ShipmentSheet ids={picked} onClose={() => setReady(false)} onDone={onClose} />;
+  if (ready) return <ShipmentSheet ids={picked} draft={draft} onDraft={setDraft} onPick={() => setReady(false)} onClose={() => setReady(false)} onDone={onClose} />;
   return (
     <Sheet
       title="Новая отправка: заказы"
@@ -1101,22 +1103,65 @@ export function NewShipmentFlow({ onClose }: { onClose: () => void }) {
   );
 }
 
-export function ShipmentSheet({ ids, onClose, onDone }: { ids: string[]; onClose: () => void; onDone: () => void }) {
+const newShipment = (): ShipmentFormValue => ({
+  tracking_code: "",
+  box_number: "",
+  weight_kg: "",
+  shipping_cost_krw: null,
+  shipment_date: todayKey(),
+  comment: "",
+  photos: [],
+  watch_count: 0,
+  cargo_credit: false,
+  cargo_debt_krw: null,
+});
+
+/** The chosen orders as photos, so that nothing wrong is sent (27.12.2026). */
+function ShipmentOrders({ ids, onPick }: { ids: string[]; onPick?: () => void }) {
+  const orders = useOrders({ sort: "newest", limit: 200 });
+  const byId = new Map((orders.data?.items ?? []).map((o) => [o.id, o]));
+  return (
+    <div className="ship-orders">
+      {ids.map((id) => {
+        const order = byId.get(id);
+        return (
+          <div key={id} className="ship-order">
+            <Thumb src={order?.thumbnail_url ?? order?.photo_url} alt={id} />
+            <span className="tiny">{id}</span>
+          </div>
+        );
+      })}
+      {onPick && (
+        <button type="button" className="photo-tile add" onClick={onPick} aria-label="Изменить заказы" title="Изменить заказы">
+          <Plus size={18} />
+        </button>
+      )}
+    </div>
+  );
+}
+
+export function ShipmentSheet({
+  ids,
+  onClose,
+  onDone,
+  onPick,
+  draft,
+  onDraft,
+}: {
+  ids: string[];
+  onClose: () => void;
+  onDone: () => void;
+  /** Back to choosing the orders. */
+  onPick?: () => void;
+  draft?: ShipmentFormValue;
+  onDraft?: (v: ShipmentFormValue) => void;
+}) {
   const toast = useToast();
   const navigate = useNavigate();
   const create = useCreateShipment();
-  const [form, setForm] = useState<ShipmentFormValue>({
-    tracking_code: "",
-    box_number: "",
-    weight_kg: "",
-    shipping_cost_krw: null,
-    shipment_date: todayKey(),
-    comment: "",
-    photos: [],
-    watch_count: 0,
-    cargo_credit: false,
-    cargo_debt_krw: null,
-  });
+  const [own, setOwn] = useState<ShipmentFormValue>(newShipment);
+  const form = draft ?? own;
+  const setForm = onDraft ?? setOwn;
   const weight = parseWeight(form.weight_kg);
   const rate = useSettings().data?.krw_per_usd ?? null;
   const watchCost = rate ? Math.round(form.watch_count * WATCH_PRICE_USD * rate) : 0;
@@ -1127,9 +1172,6 @@ export function ShipmentSheet({ ids, onClose, onDone }: { ids: string[]; onClose
       onClose={onClose}
       footer={
         <>
-          <button className="btn ghost" onClick={onClose}>
-            Отмена
-          </button>
           <button
             className="btn primary"
             disabled={create.isPending || weight === "invalid" || noRate}
@@ -1169,9 +1211,7 @@ export function ShipmentSheet({ ids, onClose, onDone }: { ids: string[]; onClose
         </>
       }
     >
-      <div className="small muted" style={{ marginBottom: 12 }}>
-        Заказы: {ids.join(", ")}. Их статус станет «Отправлен».
-      </div>
+      <ShipmentOrders ids={ids} onPick={onPick} />
       <ShipmentFields value={form} onChange={setForm} rate={rate} />
       <ShipmentChargeSummary shipping={-(form.shipping_cost_krw ?? 0)} watches={-watchCost} watchCount={form.watch_count} />
     </Sheet>
@@ -1368,95 +1408,20 @@ export function EditOrderSheet({ order, onClose }: { order: Order; onClose: () =
       }
     >
       <StatusRollback order={order} onDone={onClose} />
-      <div className="form-grid two">
-        <div className="full field">
-          <span>Фото</span>
-          <PhotoInput value={form.photo} onChange={(photo) => set("photo", photo)} />
-        </div>
-        <div className="field">
-          <span className="field-head">
-            Бренд
-            <AiFillButton
-              photoUrl={form.photo.photo_url}
-              onRecognized={(r) => setForm((f) => ({ ...f, ...recognizedFields(r) }))}
-            />
-          </span>
-          <input className="input" aria-label="Бренд" value={form.brand} onChange={(e) => set("brand", e.target.value)} />
-        </div>
-        <Field label="Модель">
-          <input className="input" value={form.model} onChange={(e) => set("model", e.target.value)} />
-        </Field>
-        <Field label="Размер">
-          <input className="input" value={form.size} onChange={(e) => set("size", e.target.value)} />
-        </Field>
-        <Field label="Корейский размер" hint="Если есть: 265, 95, 100">
-          <input className="input" value={form.size_kr} onChange={(e) => set("size_kr", e.target.value)} />
-        </Field>
-        <Field label="Ссылка" hint="Видите только вы">
-          <input className="input" value={form.source_url} onChange={(e) => set("source_url", e.target.value)} placeholder="https://" />
-        </Field>
-        <div className="full">
-          <Field label="Категория" group>
-            <CategoryPicker value={form.category} onChange={(category) => set("category", category)} />
-          </Field>
-        </div>
-        <div className="full">
-          <Field label="Магазин" hint="Видите только вы" group>
-            <ShopPicker value={form.shop} onChange={(shop) => set("shop", shop)} />
-          </Field>
-        </div>
-        <LinkFill
-          url={form.source_url}
-          orderId={order.id}
-          onBrandModel={(brand, model) =>
-            setForm((f) => ({ ...f, brand: brand ?? f.brand, model: model ?? f.model }))
-          }
-          onPhoto={(photo) => setForm((f) => ({ ...f, photo }))}
-          onCategory={(category) => setForm((f) => ({ ...f, category }))}
-          onDetails={(o) =>
-            // An empty field of the earlier order keeps what this one has.
-            setForm((f) => ({
-              ...f,
-              size: o.size || f.size,
-              size_kr: o.size_kr || f.size_kr,
-              source_url: o.source_url || f.source_url,
-              shop: o.shop || f.shop,
-              // Prices only while this order can still change them (before «Выкуп»).
-              ...(editablePrices
-                ? { purchase_price: o.purchase_price ?? f.purchase_price, client_price: o.client_price ?? f.client_price }
-                : {}),
-            }))
-          }
-        />
-        {editablePrices && (
-          <>
-            <Field label="Закупка (черновик)">
-              <MoneyInput value={form.purchase_price} onChange={(v) => set("purchase_price", v)} />
-            </Field>
-            <Field label="Цена клиенту (черновик)" hint="Деньги спишутся только при выкупе">
-              <MoneyInput value={form.client_price} onChange={(v) => set("client_price", v)} />
-            </Field>
-          </>
-        )}
-        <div className="full">
-          <Field label="Комментарий для клиента">
-            <textarea className="textarea" value={form.client_comment} onChange={(e) => set("client_comment", e.target.value)} />
-          </Field>
-        </div>
-        <div className="full">
-          <Field label="Внутренний комментарий" hint="Клиент не видит">
-            <textarea className="textarea" value={form.internal_comment} onChange={(e) => set("internal_comment", e.target.value)} />
-          </Field>
-        </div>
-        <div className="full card pad">
+      <OrderFields
+        orderId={order.id}
+        value={form}
+        onPatch={(patch) => setForm((f) => ({ ...f, ...patch }))}
+        prices={editablePrices}
+        extra={
           <Switch
             checked={form.attention_required}
             onChange={(v) => set("attention_required", v)}
             label="Требует внимания"
             hint="Заказ выделится у клиента"
           />
-        </div>
-      </div>
+        }
+      />
     </Sheet>
   );
 }
@@ -1649,160 +1614,5 @@ export function DuplicateConfirm({ order, onClose }: { order: Order; onClose: ()
         </div>
       </div>
     </Confirm>
-  );
-}
-
-/** «Из ссылки»: the server opens the shop page; Gemini gives brand and model in English.
- * Only fills the form — nothing is saved until «Сохранить». */
-function LinkFill({
-  url,
-  orderId,
-  onBrandModel,
-  onPhoto,
-  onCategory,
-  onDetails,
-}: {
-  url: string;
-  orderId?: string;
-  onBrandModel: (brand: string | null, model: string | null) => void;
-  onPhoto: (photo: PhotoValue) => void;
-  onCategory?: (category: Category) => void;
-  /** «Да»: sizes, prices, the shop and its link of the earlier order too (26.12.2026). */
-  onDetails?: (order: Order) => void;
-}) {
-  const toast = useToast();
-  const [busy, setBusy] = useState(false);
-  const [found, setFound] = useState<LinkImport | null>(null);
-  const [fromOrder, setFromOrder] = useState(false);
-  const [picked, setPicked] = useState<Order | null>(null);
-  const takeBasic = (o: Order) => {
-    onBrandModel(o.brand, o.model);
-    onPhoto({ photo_url: o.photo_url, thumbnail_url: o.thumbnail_url });
-    if (o.category) onCategory?.(o.category);
-  };
-  const run = async () => {
-    if (!url.trim()) {
-      toast("Сначала впишите ссылку", "error");
-      return;
-    }
-    setBusy(true);
-    try {
-      const r = await recognizeLink(url.trim());
-      setFound(r);
-      onBrandModel(r.brand, r.model);
-      if (r.category_code) onCategory?.(r.category_code);
-      toast(r.brand || r.model ? `Со страницы: ${[r.brand, r.model].filter(Boolean).join(" ")}` : "Название не определено");
-    } catch (error) {
-      toast(errorText(error), "error");
-    } finally {
-      setBusy(false);
-    }
-  };
-  return (
-    <div className="full stack" style={{ gap: 8 }}>
-      {/* Two ways to a better photo and name (the owner, 28.11.2026). */}
-      <div className="fill-row">
-        <button type="button" className="btn small" onClick={run} disabled={busy}>
-          {busy ? <Loader2 className="spin" size={14} /> : <Sparkles size={14} />} Из ссылки
-        </button>
-        {orderId && (
-          <button type="button" className={`btn small ${fromOrder ? "primary" : ""}`} onClick={() => setFromOrder(!fromOrder)}>
-            <History size={14} /> Из прошлого заказа
-          </button>
-        )}
-      </div>
-      {orderId && fromOrder && (
-        <EarlierOrders
-          orderId={orderId}
-          onPick={(o) => {
-            setFromOrder(false);
-            if (onDetails) {
-              setPicked(o);
-              return;
-            }
-            takeBasic(o);
-            toast(`Взято из ${o.id} — сохраните заказ`);
-          }}
-        />
-      )}
-      {picked && (
-        <Confirm
-          title={`Взять из ${picked.id}`}
-          text="Перенести ещё размер, цены, ссылку и магазин? «Нет» — только фото и название."
-          confirmLabel="Да, всё"
-          declineLabel="Нет"
-          onConfirm={() => {
-            takeBasic(picked);
-            onDetails?.(picked);
-            setPicked(null);
-            toast(`Всё взято из ${picked.id} — сохраните заказ`);
-          }}
-          onDecline={() => {
-            takeBasic(picked);
-            setPicked(null);
-            toast(`Фото и название из ${picked.id} — сохраните заказ`);
-          }}
-          onClose={() => setPicked(null)}
-        />
-      )}
-      {found && (
-        <div className="card pad stack" style={{ gap: 8 }}>
-          {found.title && <div className="small muted">На сайте: {found.title}</div>}
-          {found.note && <div className="small muted">⚠️ {found.note}</div>}
-          {found.photo_url && (
-            <div className="row" style={{ gap: 10 }}>
-              <Thumb src={found.thumbnail_url ?? found.photo_url} alt="Фото с сайта" />
-              <button
-                type="button"
-                className="btn small"
-                onClick={() => {
-                  onPhoto({ photo_url: found.photo_url, thumbnail_url: found.thumbnail_url });
-                  toast("Фото с сайта поставлено — сохраните заказ");
-                }}
-              >
-                Поставить это фото
-              </button>
-            </div>
-          )}
-        </div>
-      )}
-    </div>
-  );
-}
-
-/** «Из прошлого заказа»: earlier orders of the same brand (case ignored) with a
- * photo; a tap puts that photo, brand, model and category into the form. */
-function EarlierOrders({ orderId, onPick }: { orderId: string; onPick: (order: Order) => void }) {
-  const [q, setQ] = useState("");
-  const found = useSimilarOrders(orderId, q, true);
-  const items = found.data?.items ?? [];
-  return (
-    <div className="card pad stack earlier" style={{ gap: 8 }}>
-      <input className="input" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Поиск по модели" aria-label="Поиск по модели" />
-      {found.isLoading ? (
-        <div className="small muted">
-          <Loader2 className="spin" size={14} /> Ищу…
-        </div>
-      ) : items.length ? (
-        <div className="list">
-          {items.map((o) => (
-            <button key={o.id} type="button" className="list-item earlier-item" onClick={() => onPick(o)}>
-              <Thumb src={o.thumbnail_url ?? o.photo_url} alt={o.title ?? o.id} />
-              <div className="grow">
-                <div className="title">{[o.brand, o.model].filter(Boolean).join(" ")}</div>
-                <div className="small muted">
-                  {o.id}
-                  {sizeText(o) ? ` · ${sizeText(o)}` : ""}
-                </div>
-              </div>
-            </button>
-          ))}
-        </div>
-      ) : (
-        <div className="small muted">
-          {q.trim() ? "Ничего не нашлось." : "Прошлых заказов этого бренда с фото нет."}
-        </div>
-      )}
-    </div>
   );
 }

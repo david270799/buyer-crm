@@ -445,13 +445,14 @@ export const useArrivalPhotos = (id: string) => {
 
 /** The shop bubbles of the buy form (admin). */
 export const useShops = () =>
-  useQuery({ queryKey: ["shops"], queryFn: () => get<{ names: string[] }>("/api/settings/shops") });
+  useQuery({ queryKey: ["shops"], queryFn: () => get<{ names: string[]; frequent: string[] }>("/api/settings/shops") });
 
 export const useSetShops = () => {
   const client = useQueryClient();
   return useMutation({
     mutationFn: (names: string[]) => put<{ names: string[] }>("/api/settings/shops", { names }),
-    onSuccess: (data) => client.setQueryData(["shops"], data),
+    onSuccess: (data) =>
+      client.setQueryData<{ names: string[]; frequent: string[] }>(["shops"], (old) => ({ frequent: old?.frequent ?? [], ...data })),
   });
 };
 
@@ -474,11 +475,16 @@ export function recognizePhoto(photo_url: string): Promise<PhotoRecognition> {
 }
 
 /** «Из прошлого заказа» (28.11.2026): earlier orders of the same brand with a photo. */
-export function useSimilarOrders(orderId: string, q: string, enabled: boolean) {
+/** Without `orderId` (a new order) the brand typed in the form is used. */
+export function useSimilarOrders(orderId: string | undefined, q: string, brand: string) {
   return useQuery({
-    queryKey: ["orders", orderId, "similar", q],
-    queryFn: () => get<{ items: Order[] }>(`/api/orders/${orderId}/similar${query({ q: q.trim() })}`),
-    enabled,
+    queryKey: ["orders", orderId ?? `new:${brand}`, "similar", q],
+    queryFn: () =>
+      get<{ items: Order[] }>(
+        orderId
+          ? `/api/orders/${orderId}/similar${query({ q: q.trim() })}`
+          : `/api/similar-orders${query({ q: q.trim(), brand: brand.trim() })}`,
+      ),
     staleTime: 30_000,
   });
 }

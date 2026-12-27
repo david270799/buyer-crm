@@ -343,6 +343,24 @@ export function Checkbox({ checked, onChange, label }: { checked: boolean; onCha
   );
 }
 
+/** Marks <html> while the phone's keyboard is open, for a page with a fixed bar. */
+export function useKeyboardOpen(): void {
+  useEffect(() => {
+    const view = window.visualViewport;
+    if (!view) return undefined;
+    let tallest = view.height;
+    const check = () => {
+      tallest = Math.max(tallest, view.height);
+      document.documentElement.toggleAttribute("data-keyboard", view.height < tallest - 150);
+    };
+    view.addEventListener("resize", check);
+    return () => {
+      view.removeEventListener("resize", check);
+      document.documentElement.removeAttribute("data-keyboard");
+    };
+  }, []);
+}
+
 /** One choice of a few, as a segmented bar («Настройки», 18.12.2026). */
 export function Seg<T extends string>({
   value,

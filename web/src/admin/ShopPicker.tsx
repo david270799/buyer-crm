@@ -13,8 +13,14 @@ export function ShopPicker({ value, onChange }: { value: string | null; onChange
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState("");
+  // The three shops used most, then all of them (the owner, 27.12.2026).
+  const [all, setAll] = useState(false);
   const names = data?.names ?? [];
-  const shown = value && !names.some((n) => n.toLowerCase() === value.toLowerCase()) ? [value, ...names] : names;
+  const has = (list: string[]) => list.some((n) => n.toLowerCase() === value?.toLowerCase());
+  const few = [...(data?.frequent ?? []), ...names].filter((n, i, list) => list.indexOf(n) === i).slice(0, 3);
+  const short = !all && names.length > few.length + 1;
+  const list = short ? few : names;
+  const shown = value && !has(list) ? [value, ...list] : list;
 
   const add = () => {
     const name = draft.trim();
@@ -48,19 +54,24 @@ export function ShopPicker({ value, onChange }: { value: string | null; onChange
             {editing && <X size={12} style={{ marginLeft: 4 }} />}
           </button>
         ))}
-        {!adding && (
+        {short && (
+          <button type="button" className="chip" onClick={() => setAll(true)}>
+            Все {names.length}
+          </button>
+        )}
+        {!short && !adding && (
           <button type="button" className="chip" aria-label="Добавить магазин" onClick={() => setAdding(true)}>
             <Plus size={14} />
           </button>
         )}
-        <button
+        {!short && <button
           type="button"
           className={`chip ${editing ? "active" : ""}`}
           aria-label={editing ? "Готово" : "Убрать магазины из списка"}
           onClick={() => setEditing(!editing)}
         >
           {editing ? <Check size={14} /> : <Pencil size={13} />}
-        </button>
+        </button>}
       </div>
       {adding && (
         <div className="row" style={{ gap: 6 }}>
