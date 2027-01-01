@@ -157,6 +157,7 @@ function OrderHero({ order }: { order: Order }) {
     let raf = 0;
     let beside = 0;
     let below = 0;
+    let drawn = 0; // the photo's side as last drawn
     const layout = () => {
       const k = t.current;
       const width = el.clientWidth;
@@ -164,7 +165,9 @@ function OrderHero({ order }: { order: Order }) {
       const under = k > 0.35;
       const at = Math.round(strip.scrollLeft / Math.max(1, strip.clientWidth));
       pic.style.width = pic.style.height = `${side}px`;
-      strip.scrollLeft = at * side;
+      // Only when the size changes: otherwise it would stop a swipe between photos.
+      if (side !== drawn) strip.scrollLeft = at * side;
+      drawn = side;
       words.classList.toggle("under", under);
       words.style.left = under ? "0" : `${SMALL + 14}px`;
       words.style.top = under ? `${side + 12}px` : `${Math.max(0, (SMALL - beside) / 2)}px`;
@@ -233,8 +236,10 @@ function OrderHero({ order }: { order: Order }) {
       layout();
     };
     const end = () => {
-      if (from) {
-        const k = t.current;
+      const k = t.current;
+      // Not after a sideways swipe or a tap (01.01.2027: the photo jumped back),
+      // unless the touch stopped the photo half-way.
+      if (from && (mine || (k > 0 && k < 1))) {
         // A quarter of the way is enough to finish the movement.
         go(from.t < 0.5 ? (k > 0.25 ? 1 : 0) : k < 0.75 ? 0 : 1);
       }

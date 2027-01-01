@@ -4000,7 +4000,7 @@ button.photo-tile {
 .hero-photo.big .hero-strip { scroll-snap-type: x mandatory; }
 .hero-photo:not(.big) .hero-strip { overflow-x: hidden; }
 .hero-strip::-webkit-scrollbar { display: none; }
-.hero-strip .photo-button { position: relative; flex: 0 0 100%; scroll-snap-align: center; }
+.hero-strip .photo-button { position: relative; flex: 0 0 100%; scroll-snap-align: center; scroll-snap-stop: always; }
 .hero-photo:not(.big) .photo-button { cursor: pointer; }
 .hero-photo .photo-dots { position: absolute; left: 0; right: 0; bottom: 8px; margin: 0; }
 .hero-photo.big .photo-dots { bottom: 14px; }
