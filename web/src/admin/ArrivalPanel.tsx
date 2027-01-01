@@ -5,7 +5,7 @@ import { useState } from "react";
 import { uploadImage, useArrival, useArrivalPhotos } from "../api/hooks";
 import type { ArrivalCheck, Order } from "../api/types";
 import { Sheet, errorText, useToast } from "../components/ui";
-import { PhotoInput, PhotoPick, type PhotoValue } from "./sheets";
+import { photoList, PhotoPick, PhotosInput, type PhotoValue } from "./sheets";
 
 export function arrivalLine(check: ArrivalCheck, order: Order): { text: string; tone: "ok" | "bad" | "muted" } {
   const seen = check.size_seen ?? "—";
@@ -89,7 +89,9 @@ export function ArrivalSheet({
 }) {
   const toast = useToast();
   const arrival = useArrival(order.id);
-  const [photo, setPhoto] = useState<PhotoValue>({ photo_url: null, thumbnail_url: null });
+  // The first photo is the one with the size (Gemini), the others are for the client.
+  const [photos, setPhotos] = useState<PhotoValue[]>([]);
+  const [uploading, setUploading] = useState(false);
   const done = arrival.data;
   return (
     <Sheet
@@ -102,7 +104,7 @@ export function ArrivalSheet({
           </button>
         ) : (
           <>
-            {onNoPhoto && !photo.photo_url ? (
+            {onNoPhoto && !photos.length && !uploading ? (
               <button className="btn" onClick={onNoPhoto}>
                 Без фото
               </button>
@@ -113,18 +115,18 @@ export function ArrivalSheet({
             )}
             <button
               className="btn primary"
-              disabled={!photo.photo_url || arrival.isPending}
-              onClick={() =>
-                arrival.mutate(
-                  { photo_url: photo.photo_url!, thumbnail_url: photo.thumbnail_url },
-                  { onError: (e) => toast(errorText(e), "error") },
-                )
-              }
+              disabled={!photos.length || uploading || arrival.isPending}
+              onClick={() => {
+                const [first, ...extra] = photoList(photos);
+                arrival.mutate({ ...first, extra }, { onError: (e) => toast(errorText(e), "error") });
+              }}
             >
               {arrival.isPending ? (
                 <>
                   <Loader2 className="spin" size={14} /> Проверяем…
                 </>
+              ) : uploading ? (
+                "Загружаем фото…"
               ) : (
                 "Проверить и на склад"
               )}
@@ -148,12 +150,20 @@ export function ArrivalSheet({
         <div className="stack">
           <div className="small muted">
             {order.category === "watch"
-              ? "Часы: фото просто сохранится, заказ станет «На складе». Проверки и отзыва нет."
-              : `Сфотографируйте этикетку с размером (или сам товар). Gemini сверит размер с заказом${
+              ? "Часы: фото просто сохранятся, заказ станет «На складе». Проверки и отзыва нет."
+              : `Первое фото — этикетка с размером${
                   order.size || order.size_kr ? ` (${[order.size, order.size_kr].filter(Boolean).join(" / ")})` : ""
-                }, поставит «На складе» и напишет отзыв на корейском.`}
+                }: его проверит Gemini. Остальные — просто для клиента.`}
           </div>
-          <PhotoInput value={photo} onChange={setPhoto} />
+          <PhotosInput
+            value={photos}
+            onChange={setPhotos}
+            onBusy={setUploading}
+            mainLabel={order.category === "watch" ? undefined : "Размер"}
+          />
+          {photos.length > 1 && order.category !== "watch" && (
+            <div className="tiny faint">Размер на другом фото? Нажмите на него — оно станет первым.</div>
+          )}
         </div>
       )}
     </Sheet>

@@ -167,12 +167,7 @@ class ArrivalService:
         The status and money never change here."""
         require_admin(actor)
         order_id = normalize_order_id(order_id)
-        cleaned = []
-        for photo in photos[: MAX_EXTRA_PHOTOS + 1]:
-            url = _clean_photo_url(photo.get("photo_url"), "Фото")
-            if url:
-                thumb = _clean_photo_url(photo.get("thumbnail_url"), "Миниатюра") or url
-                cleaned.append({"photo_url": url, "thumbnail_url": thumb})
+        cleaned = _clean_photos(photos[: MAX_EXTRA_PHOTOS + 1])
         now = self._clock.now()
 
         def fn(tx: Transaction) -> bool:
@@ -234,9 +229,12 @@ class ArrivalService:
         image: bytes,
         photo_url: str | None,
         thumbnail_url: str | None,
+        extra: list[dict[str, str | None]] | None = None,
     ) -> ArrivalResult:
-        """`image` is the standardised photo (process_image) for Gemini."""
+        """`image` is the standardised photo (process_image) for Gemini.
+        `extra`: more photos for the client, never shown to Gemini (01.01.2027)."""
         require_admin(actor)
+        more = [p for p in _clean_photos(extra or []) if p["photo_url"] != photo_url]
         order_id = normalize_order_id(order_id)
         order = self._orders.get(self._db, order_id)
         if order is None:
@@ -292,7 +290,8 @@ class ArrivalService:
             fields: dict[str, Any] = {
                 "arrival_photo_url": photo_url,
                 "arrival_thumbnail_url": thumbnail_url,
-                "arrival_photos": [],  # a new first photo starts a new set (add_photos)
+                # A new first photo starts a new set (more may follow: add_photos).
+                "arrival_photos": more[:MAX_EXTRA_PHOTOS],
                 "arrival_check": check,
                 "updated_at": now,
                 "updated_by": actor.id,
@@ -308,7 +307,11 @@ class ArrivalService:
                 entity_type="order",
                 entity_id=order_id,
                 before={"status": current.status_raw},
-                after={"check": status, "size_seen": answer.get("size_seen")},
+                after={
+                    "check": status,
+                    "size_seen": answer.get("size_seen"),
+                    "extra_photos": len(more),
+                },
             )
             return moved
 
@@ -325,6 +328,16 @@ class ArrivalService:
 
 
 MAX_EXTRA_PHOTOS = 10
+
+
+def _clean_photos(photos: list[dict[str, str | None]]) -> list[dict[str, str]]:
+    cleaned = []
+    for photo in photos:
+        url = _clean_photo_url(photo.get("photo_url"), "Фото")
+        if url:
+            thumb = _clean_photo_url(photo.get("thumbnail_url"), "Миниатюра") or url
+            cleaned.append({"photo_url": url, "thumbnail_url": thumb})
+    return cleaned
 
 
 def add_photos(

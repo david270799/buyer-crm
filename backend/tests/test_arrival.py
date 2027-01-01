@@ -51,6 +51,23 @@ def test_same_size_moves_to_warehouse_and_saves_review(db, services, admin, cloc
     assert balance(db) == START_BALANCE - 150_000  # no money moved by the arrival
 
 
+def test_more_photos_are_saved_for_the_client_but_not_checked(db, services, admin, clock):
+    bought(db, services, admin)
+    checker = FakeChecker({"size_seen": "270", "matches": True})
+    service = make(db, services, clock, checker)
+    extra = [
+        {"photo_url": "/media/b.webp", "thumbnail_url": "/media/b_t.webp"},
+        {"photo_url": "/media/a.webp", "thumbnail_url": None},  # the main one again
+        {"photo_url": "/media/c.webp", "thumbnail_url": None},
+    ]
+    service.record(admin, "N5", b"img", "/media/a.webp", None, extra)
+
+    order = db.get("orders", "N5")
+    assert len(checker.calls) == 1  # Gemini sees only the first photo
+    assert order["arrival_photo_url"] == "/media/a.webp"
+    assert [p["photo_url"] for p in order["arrival_photos"]] == ["/media/b.webp", "/media/c.webp"]
+
+
 def test_other_size_is_a_mismatch(db, services, admin, clock):
     bought(db, services, admin)
     checker = FakeChecker({"size_seen": "265", "matches": False})

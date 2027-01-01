@@ -616,7 +616,11 @@ def test_arrival_photo_from_the_mini_app(db, api, blobs):
     response = api(
         "POST",
         "/api/orders/N5/arrival",
-        json={"photo_url": upload["photo_url"], "thumbnail_url": upload["thumbnail_url"]},
+        json={
+            "photo_url": upload["photo_url"],
+            "thumbnail_url": upload["thumbnail_url"],
+            "extra": [{"photo_url": "/media/more.webp"}],
+        },
     )
     assert response.status_code == 200, response.text
     body = response.json()
@@ -624,6 +628,7 @@ def test_arrival_photo_from_the_mini_app(db, api, blobs):
     assert body["status"] == "skipped"  # no Gemini in tests
     client_view = api("GET", "/api/orders/N5", who=CLIENT_TG).json()["order"]
     assert client_view["arrival_photo_url"] == upload["photo_url"]  # the client sees the photo
+    assert [x["photo_url"] for x in client_view["arrival_photos"]] == ["/media/more.webp"]
     assert "review_ko" not in client_view and "arrival_check" not in client_view
     assert (
         api(

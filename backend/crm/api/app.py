@@ -129,6 +129,10 @@ class ArrivalIn(BaseModel):
     thumbnail_url: str | None = Field(default=None, max_length=500)
 
 
+class ArrivalRecordIn(ArrivalIn):
+    extra: list[ArrivalIn] = Field(default_factory=list, max_length=10)
+
+
 class ArrivalPhotosIn(BaseModel):
     photos: list[ArrivalIn] = Field(max_length=11)
 
@@ -862,7 +866,7 @@ def create_app(services: Services, config: ApiConfig, lifespan=None) -> FastAPI:
         return {"order": order_json(order, p.role)}
 
     @app.post("/api/orders/{order_id}/arrival")
-    def order_arrival(order_id: str, body: ArrivalIn, p: Admin) -> dict[str, Any]:
+    def order_arrival(order_id: str, body: ArrivalRecordIn, p: Admin) -> dict[str, Any]:
         """«Пришло на склад» with a photo uploaded by /api/images (services/arrival)."""
         if services.arrival is None or services.images is None:
             raise ConfigurationError("Загрузка фото не настроена.")
@@ -870,7 +874,12 @@ def create_app(services: Services, config: ApiConfig, lifespan=None) -> FastAPI:
         if image is None:
             raise NotFoundError("Фото не найдено — загрузите его заново.")
         result = services.arrival.record(
-            p.actor, order_id, image, body.photo_url, body.thumbnail_url
+            p.actor,
+            order_id,
+            image,
+            body.photo_url,
+            body.thumbnail_url,
+            [photo.model_dump() for photo in body.extra],
         )
         return {
             "order": order_json(result.order, p.role),

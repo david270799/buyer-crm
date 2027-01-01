@@ -1,7 +1,7 @@
-import { Camera, CheckCheck, Loader2, Plus, Sparkles, Split, Undo2, X } from "lucide-react";
+import { CheckCheck, Loader2, Plus, Sparkles, Split, Undo2, X } from "lucide-react";
 import { OrderFields } from "./OrderFields";
 import { ShopPicker } from "./ShopPicker";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import {
@@ -178,81 +178,75 @@ export function PhotoPick({
   );
 }
 
-export function PhotoInput({ value, onChange }: { value: PhotoValue; onChange: (v: PhotoValue) => void }) {
-  const settings = useSettings();
-  const toast = useToast();
-  const [busy, setBusy] = useState(false);
-  const enabled = settings.data?.uploads_enabled ?? true;
-  return (
-    <div className="upload">
-      <div className="preview">
-        {busy ? (
-          <Loader2 className="spin" size={20} />
-        ) : value.thumbnail_url || value.photo_url ? (
-          <img src={value.thumbnail_url ?? value.photo_url ?? ""} alt="Фото" />
-        ) : (
-          <Camera size={20} />
-        )}
-      </div>
-      <div className="stack" style={{ gap: 6 }}>
-        <PhotoPick
-          className="btn small"
-          disabled={!enabled || busy}
-          onFiles={async ([file]) => {
-            setBusy(true);
-            try {
-              onChange(await uploadImage(file));
-            } catch (error) {
-              toast(errorText(error), "error");
-            } finally {
-              setBusy(false);
-            }
-          }}
-        >
-          {busy ? "Загружаем…" : value.photo_url ? "Заменить фото" : "Добавить фото"}
-        </PhotoPick>
-        <div className="tiny faint">
-          {enabled ? "Сожмём до WebP, пропорции сохранятся" : "Хранилище фото не настроено"}
-        </div>
-      </div>
-    </div>
-  );
-}
-
 /** Photos of a shipment, also for shipments saved with a single photo. */
 export function shipmentPhotos(shipment: Shipment): PhotoValue[] {
   if (shipment.photos?.length) return shipment.photos;
   return shipment.photo_url ? [{ photo_url: shipment.photo_url, thumbnail_url: shipment.thumbnail_url }] : [];
 }
 
-function photoList(photos: PhotoValue[]): { photo_url: string; thumbnail_url: string | null }[] {
+export function photoList(photos: PhotoValue[]): { photo_url: string; thumbnail_url: string | null }[] {
   return photos.filter((p) => p.photo_url).map((p) => ({ photo_url: p.photo_url!, thumbnail_url: p.thumbnail_url }));
 }
 
 const MAX_SHIPMENT_PHOTOS = 10;
 
-/** Several photos: small tiles with a remove button, and "+" to add more. */
-export function PhotosInput({ value, onChange }: { value: PhotoValue[]; onChange: (v: PhotoValue[]) => void }) {
+/** Several photos: small tiles with a remove button, and "+" to add more.
+ * With `mainLabel` the first photo carries it, and a tap on another photo makes
+ * that one the first (the phone's gallery does not promise the picking order). */
+export function PhotosInput({
+  value,
+  onChange,
+  mainLabel,
+  onBusy,
+}: {
+  value: PhotoValue[];
+  onChange: (v: PhotoValue[]) => void;
+  mainLabel?: string;
+  /** True while photos are still uploading. */
+  onBusy?: (busy: boolean) => void;
+}) {
   const settings = useSettings();
   const toast = useToast();
   const [busy, setBusy] = useState(0);
   const enabled = settings.data?.uploads_enabled ?? true;
   const room = MAX_SHIPMENT_PHOTOS - value.length;
+  // Uploads take seconds: a photo removed meanwhile must not come back.
+  const latest = useRef(value);
+  latest.current = value;
+  const change = (next: PhotoValue[]) => {
+    latest.current = next;
+    onChange(next);
+  };
   return (
-    <div className="photo-tiles">
-      {value.map((photo, index) => (
-        <div key={`${photo.photo_url}-${index}`} className="photo-tile">
-          <img src={photo.thumbnail_url ?? photo.photo_url ?? ""} alt={`Фото ${index + 1}`} />
-          <button
-            type="button"
-            className="remove"
-            aria-label="Убрать фото"
-            onClick={() => onChange(value.filter((_, i) => i !== index))}
-          >
-            <X size={12} />
-          </button>
-        </div>
-      ))}
+    <div className={`photo-tiles ${mainLabel ? "with-main" : ""}`}>
+      {value.map((photo, index) => {
+        const image = <img src={photo.thumbnail_url ?? photo.photo_url ?? ""} alt={`Фото ${index + 1}`} />;
+        return (
+          <div key={photo.photo_url ?? index} className={`photo-tile ${mainLabel && index === 0 ? "is-main" : ""}`}>
+            {mainLabel && index > 0 ? (
+              <button
+                type="button"
+                className="photo-tile-pick"
+                aria-label={`Фото ${index + 1}: сделать первым`}
+                onClick={() => change([photo, ...value.filter((_, i) => i !== index)])}
+              >
+                {image}
+              </button>
+            ) : (
+              image
+            )}
+            {mainLabel && index === 0 && <span className="photo-tile-label">{mainLabel}</span>}
+            <button
+              type="button"
+              className="remove"
+              aria-label="Убрать фото"
+              onClick={() => change(value.filter((_, i) => i !== index))}
+            >
+              <X size={12} />
+            </button>
+          </div>
+        );
+      })}
       {Array.from({ length: busy }, (_, i) => (
         <div key={`busy-${i}`} className="photo-tile add">
           <Loader2 className="spin" size={18} />
@@ -262,22 +256,24 @@ export function PhotosInput({ value, onChange }: { value: PhotoValue[]; onChange
         <PhotoPick
           className={`photo-tile add ${enabled ? "" : "disabled"}`}
           label="Добавить фото"
-          disabled={!enabled}
+          // One batch at a time, so the photos keep their order.
+          disabled={!enabled || busy > 0}
           multiple
           onFiles={async (picked) => {
-            const files = picked.slice(0, room - busy);
-            setBusy((n) => n + files.length);
-            const added: PhotoValue[] = [];
+            const files = picked.slice(0, room);
+            setBusy(files.length);
+            onBusy?.(true);
             for (const file of files) {
               try {
-                added.push(await uploadImage(file));
+                const photo = await uploadImage(file);
+                change([...latest.current, photo]);
               } catch (error) {
                 toast(errorText(error), "error");
               } finally {
                 setBusy((n) => n - 1);
               }
             }
-            if (added.length) onChange([...value, ...added]);
+            onBusy?.(false);
           }}
         >
           <Plus size={18} />

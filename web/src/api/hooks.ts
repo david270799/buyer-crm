@@ -423,11 +423,16 @@ export const useSetRate = () => {
   });
 };
 
+interface ArrivalPhoto {
+  photo_url: string;
+  thumbnail_url: string | null;
+}
+
 /** «Пришло на склад»: the warehouse photo → size check, review, «На складе». */
 export const useArrival = (id: string) => {
   const refresh = useInvalidateAll();
   return useMutation({
-    mutationFn: (body: { photo_url: string; thumbnail_url: string | null }) =>
+    mutationFn: (body: ArrivalPhoto & { extra: ArrivalPhoto[] }) =>
       post<ArrivalResult>(`/api/orders/${id}/arrival`, body),
     onSuccess: refresh,
   });
